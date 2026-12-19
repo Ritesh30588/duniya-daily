@@ -1,0 +1,118 @@
+{
+ "date": "2026-12-19",
+ "photos": {
+  "tanker": "https://www.pexels.com/photo/4606157/",
+  "seoul": "https://www.pexels.com/photo/18495179/",
+  "un": "https://www.pexels.com/photo/33984563/",
+  "microsoft": "https://www.pexels.com/photo/10142683/",
+  "google": "https://www.pexels.com/photo/29257597/",
+  "salesforce": "https://www.pexels.com/photo/18404579/",
+  "studio": "https://www.pexels.com/photo/7086742/",
+  "port": "https://www.pexels.com/photo/13025947/",
+  "phone": "https://www.pexels.com/photo/8204033/"
+ },
+ "cover": {
+  "background": "tanker",
+  "circles": [
+   "google",
+   "microsoft",
+   "seoul",
+   "studio",
+   "port",
+   "salesforce"
+  ]
+ },
+ "stories": [
+  {
+   "key": "tanker",
+   "kicker": "OIL SHOCK IN THE GULF",
+   "tag": "WORLD",
+   "headline": "Iran Hits [8 Oil Tankers] in a Single Day; Brent Crude Jumps to Nearly [$90]",
+   "sub": "Higher oil prices can raise fuel costs in India, which imports most of its crude.",
+   "sources": "Reuters, CNBC",
+   "source_urls": [],
+   "tags": "#Iran #OilPrices #Hormuz #CrudeOil"
+  },
+  {
+   "key": "seoul",
+   "kicker": "PAY MORE OR WE LEAVE",
+   "tag": "WORLD",
+   "headline": "Trump Warns [US Troops Could Leave] South Korea Unless Seoul Pays More",
+   "sub": "About 28,500 US troops are based there. Seoul says talks will continue.",
+   "sources": "Reuters, AP",
+   "source_urls": [],
+   "tags": "#SouthKorea #Trump #USTroops #Geopolitics"
+  },
+  {
+   "key": "un",
+   "kicker": "AFTER NEARLY 50 YEARS",
+   "tag": "WORLD · INDIA",
+   "headline": "UN Approves a [Phased Exit] of Peacekeepers From Lebanon During 2027",
+   "sub": "Around 640 Indian soldiers serve in the UNIFIL force.",
+   "sources": "Reuters, PTI",
+   "source_urls": [],
+   "tags": "#UNIFIL #Lebanon #UN #IndianArmy"
+  },
+  {
+   "key": "microsoft",
+   "kicker": "AI VS ENCRYPTION",
+   "tag": "TECH",
+   "headline": "Microsoft Moves Its Quantum-Safe Deadline [Two Years Earlier] to 2027",
+   "sub": "The company says AI is finding new ways to attack today's encryption.",
+   "sources": "Microsoft, Benzinga",
+   "source_urls": [],
+   "tags": "#Microsoft #CyberSecurity #QuantumComputing #AI"
+  },
+  {
+   "key": "google",
+   "kicker": "CHEAPER AI IS HERE",
+   "tag": "AI",
+   "headline": "Google Launches [Gemini Helium,] Says It Cuts Coding Costs by [20–30%]",
+   "sub": "Google says it charges about 25% less than OpenAI and Anthropic for similar models.",
+   "sources": "CNBC, Yahoo Finance",
+   "source_urls": [],
+   "tags": "#Google #Gemini #AI #Coding"
+  },
+  {
+   "key": "salesforce",
+   "kicker": "SOFTWARE SQUEEZE",
+   "tag": "TECH",
+   "headline": "Morgan Stanley Cuts [Salesforce] Price Target to [$185] From $235",
+   "sub": "The bank says AI and security spending is squeezing business-app budgets for 2027.",
+   "sources": "TheStreet, MarketBeat",
+   "source_urls": [],
+   "tags": "#Salesforce #MorganStanley #Stocks #SaaS"
+  },
+  {
+   "key": "studio",
+   "kicker": "YOUR VOICE IS YOURS",
+   "tag": "INDIA · AI",
+   "headline": "Bombay High Court Stops AI Platforms From [Cloning Shreya Ghoshal's Voice]",
+   "sub": "“A voice is as personal to a singer as her face and body,” the court said.",
+   "sources": "Deccan Herald, LawChakra",
+   "source_urls": [],
+   "tags": "#ShreyaGhoshal #AIVoice #Deepfake #BombayHC"
+  },
+  {
+   "key": "port",
+   "kicker": "TRADE DEAL UPDATE",
+   "tag": "INDIA",
+   "headline": "India Accepts a [17% US Tariff] for Now; Goyal Says the Rate Can Only Fall",
+   "sub": "Canada has also pledged $250 billion of investment in India over 15 years.",
+   "sources": "Business Standard, Tribune",
+   "source_urls": [],
+   "tags": "#IndiaUSTrade #Tariff #PiyushGoyal #Canada"
+  },
+  {
+   "key": "phone",
+   "kicker": "MADE-IN-INDIA AI",
+   "tag": "INDIA · AI",
+   "headline": "IIT Bombay's BharatGen Launches AI Search Across [22 Indian Languages]",
+   "sub": "Its Param 2 Embedding model is open-source and free for commercial use.",
+   "sources": "Analytics India Mag, DQ",
+   "source_urls": [],
+   "tags": "#BharatGen #IITBombay #IndianAI #IndicLanguages"
+  }
+ ],
+ "caption": "Oil tankers hit, US troops warned, and Google's cheaper AI 👀 Here are today's 9 biggest stories 🌍👇\n\n1️⃣ Iran hits 8 oil tankers in one day; Brent crude nears $90. Petrol prices in India could feel it.\n2️⃣ Trump says US troops may leave South Korea unless Seoul pays more.\n3️⃣ UN approves a phased exit of peacekeepers from Lebanon in 2027. About 640 Indian soldiers serve there.\n4️⃣ Microsoft moves its quantum-safe deadline two years earlier, to 2027.\n5️⃣ Google launches Gemini Helium and says it cuts coding costs by 20–30%.\n6️⃣ Morgan Stanley cuts Salesforce's price target to $185.\n7️⃣ Bombay High Court stops AI platforms from cloning Shreya Ghoshal's voice.\n8️⃣ India accepts a 17% US tariff for now; Goyal says the rate can only go down.\n9️⃣ IIT Bombay's BharatGen launches AI search across 22 Indian languages.\n\n💬 Which story surprised you most? Tell us in the comments.\n🔖 Save this so you're up to date, and share it with a friend who never reads the news.\n➕ Follow @theduniyadaily for the day's top world, tech, AI and India news every evening at 8 PM.\n\nSources: Reuters, AP, CNBC, PTI, Microsoft, Business Standard, Deccan Herald, Analytics India Mag and others (named on each slide).\nPhotos: Pexels (free licence). Made with AI assistance and checked by a human.\n\n#WorldNews #IndiaNews #TechNews #AINews #DuniyaDaily"
+}
