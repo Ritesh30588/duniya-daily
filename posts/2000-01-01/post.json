@@ -1,0 +1,107 @@
+{
+ "date": "2000-01-01",
+ "photos": {
+  "tanker": "https://www.pexels.com/photo/4606157/",
+  "seoul": "https://www.pexels.com/photo/18495179/",
+  "un": "https://www.pexels.com/photo/33984563/",
+  "lab": "https://www.pexels.com/photo/9243372/",
+  "microsoft": "https://www.pexels.com/photo/10142683/",
+  "google": "https://www.pexels.com/photo/29257597/",
+  "studio": "https://www.pexels.com/photo/7086742/",
+  "phone": "https://www.pexels.com/photo/8204033/"
+ },
+ "cover": {
+  "background": "tanker",
+  "circles": [
+   "google",
+   "microsoft",
+   "seoul",
+   "studio",
+   "phone",
+   "lab"
+  ]
+ },
+ "stories": [
+  {
+   "key": "tanker",
+   "kicker": "OIL SHOCK IN THE GULF",
+   "tag": "WORLD",
+   "headline": "Iran Hits [8 Oil Tankers] in a Single Day; Brent Crude Jumps to Nearly [$90]",
+   "sub": "Higher oil prices can raise fuel costs in India, which imports most of its crude.",
+   "sources": "Reuters, CNBC",
+   "tags": "#Iran #OilPrices #Hormuz #CrudeOil",
+   "source_urls": []
+  },
+  {
+   "key": "seoul",
+   "kicker": "PAY MORE OR WE LEAVE",
+   "tag": "WORLD",
+   "headline": "Trump Warns [US Troops Could Leave] South Korea Unless Seoul Pays More",
+   "sub": "About 28,500 US troops are based there. Seoul says talks will continue.",
+   "sources": "Reuters, AP",
+   "tags": "#SouthKorea #Trump #USTroops #Geopolitics",
+   "source_urls": []
+  },
+  {
+   "key": "un",
+   "kicker": "AFTER NEARLY 50 YEARS",
+   "tag": "WORLD · INDIA",
+   "headline": "UN Approves a [Phased Exit] of Peacekeepers From Lebanon During 2027",
+   "sub": "Around 640 Indian soldiers serve in the UNIFIL force.",
+   "sources": "Reuters, PTI",
+   "tags": "#UNIFIL #Lebanon #UN #IndianArmy",
+   "source_urls": []
+  },
+  {
+   "key": "lab",
+   "kicker": "EBOLA ALERT",
+   "tag": "HEALTH",
+   "headline": "IMF Releases [$755 Million] for Congo as Ebola Cases Cross [13,000]",
+   "sub": "There is no approved vaccine or treatment for this rare Bundibugyo strain.",
+   "sources": "Reuters, IMF",
+   "tags": "#Ebola #Congo #IMF #GlobalHealth",
+   "source_urls": []
+  },
+  {
+   "key": "microsoft",
+   "kicker": "AI VS ENCRYPTION",
+   "tag": "TECH",
+   "headline": "Microsoft Moves Its Quantum-Safe Deadline [Two Years Earlier] to 2027",
+   "sub": "The company says AI is finding new ways to attack today's encryption.",
+   "sources": "Microsoft, Benzinga",
+   "tags": "#Microsoft #CyberSecurity #QuantumComputing #AI",
+   "source_urls": []
+  },
+  {
+   "key": "google",
+   "kicker": "CHEAPER AI IS HERE",
+   "tag": "AI",
+   "headline": "Google Launches [Gemini Helium,] Says It Cuts Coding Costs by [20–30%]",
+   "sub": "Google says it charges about 25% less than OpenAI and Anthropic for similar models.",
+   "sources": "CNBC, Yahoo Finance",
+   "tags": "#Google #Gemini #AI #Coding",
+   "source_urls": []
+  },
+  {
+   "key": "studio",
+   "kicker": "YOUR VOICE IS YOURS",
+   "tag": "INDIA · AI",
+   "headline": "Bombay High Court Stops AI Platforms From [Cloning Shreya Ghoshal's Voice]",
+   "sub": "“A voice is as personal to a singer as her face and body,” the court said.",
+   "sources": "Deccan Herald, LawChakra",
+   "tags": "#ShreyaGhoshal #AIVoice #Deepfake #BombayHC",
+   "source_urls": []
+  },
+  {
+   "key": "phone",
+   "kicker": "MADE-IN-INDIA AI",
+   "tag": "INDIA · AI",
+   "headline": "IIT Bombay's BharatGen Launches AI Search Across [22 Indian Languages]",
+   "sub": "Its Param 2 Embedding model is open-source and free for commercial use.",
+   "sources": "Analytics India Mag, DQ",
+   "tags": "#BharatGen #IITBombay #IndianAI #IndicLanguages",
+   "source_urls": []
+  }
+ ],
+ "caption": "TEST ONLY, do not merge. #Test #DuniyaDaily"
+}
