@@ -110,7 +110,7 @@ def fetch(feeds):
     return items
 
 
-def used_titles(days=3):
+def used_titles(days=3, include_history=True):
     titles, urls = [], set()
     cutoff = dt.date.today() - dt.timedelta(days=days)
     for p in glob.glob(os.path.join(ROOT, "posts", "*", "post.json")):
@@ -122,18 +122,18 @@ def used_titles(days=3):
                 urls.update(st.get("source_urls", []))
         except (ValueError, OSError, json.JSONDecodeError):
             pass
-    hist = json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) else []
+    hist = json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) and include_history else []
     for h in hist:
         titles.append(h["title"]); urls.add(h["url"])
     return titles, urls
 
 
-def pick(prefer, max_age_hours=None, log=print, items=None):
-    """Return the best fresh story, preferring category `prefer`, or None."""
+def rank(prefer=None, max_age_hours=None, log=print, items=None, include_history=True):
+    """Return fresh, unused stories, best first, preferring category `prefer`."""
     max_age = float(max_age_hours or os.environ.get("MAX_AGE_HOURS", 18))
     now = dt.datetime.now(dt.timezone.utc)
     items = items if items is not None else fetch(read_feeds())
-    titles, urls = used_titles()
+    titles, urls = used_titles(include_history=include_history)
     pool = []
     for it in items:
         why = None
@@ -150,6 +150,8 @@ def pick(prefer, max_age_hours=None, log=print, items=None):
     for it in pool:
         others = {o["outlet"] for o in items if o is not it and similar(it["title"], o["title"], 0.45)}
         it["coverage"] = len(others - {it["outlet"]})
+        it["others"] = [o for o in items if o is not it and o["outlet"] != it["outlet"]
+                        and similar(it["title"], o["title"], 0.45)]
         age_h = (now - it["date"]).total_seconds() / 3600
         it["score"] = (3 * it["coverage"] + (4 if it["category"] == prefer else 0)
                        + (2 if NEWS_TOPICS.search(it["title"]) else 0) + max(0, 6 - age_h / 3)
@@ -157,11 +159,17 @@ def pick(prefer, max_age_hours=None, log=print, items=None):
     pool.sort(key=lambda x: -x["score"])
     for it in pool[:5]:
         log(f"[rank] {it['score']:.1f} {it['category']:7} {it['outlet']}: {it['title'][:80]}")
+    return pool
+
+
+def pick(prefer, max_age_hours=None, log=print, items=None):
+    """Return the best fresh story, preferring category `prefer`, or None."""
+    pool = rank(prefer, max_age_hours, log, items)
     return pool[0] if pool else None
 
 
 def remember(story, slot):
-    hist = json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) else []
+    hist = json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) and include_history else []
     hist.append({"title": story["title"], "url": story["url"], "slot": slot,
                  "date": dt.date.today().isoformat()})
     os.makedirs(os.path.dirname(HISTORY), exist_ok=True)

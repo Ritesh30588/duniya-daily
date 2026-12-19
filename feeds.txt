@@ -20,3 +20,8 @@ markets  https://www.livemint.com/rss/markets
 markets  https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
 markets  https://feeds.bbci.co.uk/news/business/rss.xml
 markets  https://www.business-standard.com/rss/markets-106.rss
+# World news, used for the 8 PM carousel's 9th story
+world    https://feeds.bbci.co.uk/news/world/rss.xml
+world    https://www.aljazeera.com/xml/rss/all.xml
+world    https://www.thehindu.com/news/international/feeder/default.rss
+world    https://www.cnbc.com/id/100727362/device/rss/rss.html

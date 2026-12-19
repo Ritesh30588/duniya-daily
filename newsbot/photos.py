@@ -1,7 +1,7 @@
 """Find a free stock photo for an image post on Pexels (needs PEXELS_API_KEY, free at pexels.com/api).
 
 Only landscape photos without obvious people are preferred, and a photo used in the last
-200 posts is not used again (state/photos.json). Returns (path, credit) or None.
+200 posts is not used again (state/photos.json). Returns (path, credit, Pexels page URL) or None.
 """
 import json, os, random, urllib.parse, urllib.request
 
@@ -43,5 +43,5 @@ def find(query, dest, fallback_query=None):
         os.makedirs(os.path.dirname(USED), exist_ok=True)
         json.dump((used + [p["id"]])[-200:], open(USED, "w"))
         print(f"[photo] '{q}': {p['url']}")
-        return dest, f"Photo: {p.get('photographer', 'Pexels')} / Pexels"
+        return dest, f"Photo: {p.get('photographer', 'Pexels')} / Pexels", p["url"]
     return None

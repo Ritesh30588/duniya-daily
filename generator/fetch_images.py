@@ -23,6 +23,8 @@ def main(folder):
     img_dir = os.path.join(folder, "img")
     os.makedirs(img_dir, exist_ok=True)
     for key, url in post["photos"].items():
+        if os.path.exists(os.path.join(img_dir, f"{key}.jpg")):
+            continue  # already downloaded (or drawn by the automatic carousel builder)
         host = re.sub(r"^https?://([^/]+).*", r"\1", url)
         if host not in ALLOWED:
             raise SystemExit(f"Photo '{key}' is from {host}; only Pexels or Pixabay photos are allowed.")

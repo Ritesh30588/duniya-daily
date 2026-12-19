@@ -4,42 +4,40 @@ Runs the Instagram news account [@theduniyadaily](https://www.instagram.com/thed
 India and global markets news. Every day (IST):
 
 - **4 image posts** at 8:00 AM, 11:00 AM, 2:00 PM and 5:00 PM, fully automatic.
-- **The 8 PM carousel**: the day's top 9 stories on 10 slides, researched and fact-checked by Claude,
-  posted after you approve it with one tap on your phone.
+- **The 8 PM carousel**: the day's top 9 stories on 10 slides, picked from the news feeds and written by
+  the free AI model, posted after you approve it with one tap on your phone (or with no approval, if you choose).
 - **A 30-second Reel** at 9:30 PM, made from that carousel, with music.
 - **Stories** at 10:00 AM: yesterday's image posts and carousel cover.
 
 That is 6 tiles a day (4 posts, the carousel and the Reel): exactly two rows of the profile grid.
-Everything runs on GitHub Actions and the official Instagram API. No phone or server is needed.
+Everything runs on GitHub Actions, free APIs (Groq, Pexels, Openverse) and the official Instagram API.
+No Claude subscription, phone or server is needed.
 
 Example: [19 Dec 2026](https://www.instagram.com/p/DhIjcK2FtK-/) (`posts/2026-12-19/`).
 
 ## Flow
 
-### 8 PM carousel (needs your approval)
+### 8 PM carousel
 
 ```mermaid
 flowchart TD
-    A["Claude scheduled task<br/>every day, about 7:00 PM IST"] --> B["Read docs/DAILY_TASK.md<br/>and the last 3 days of posts/"]
-    B --> C["Research the last 24 hours<br/>2 tech, 2 AI, 2 India, 2 markets, 1 world"]
-    C --> D{"2+ reliable sources<br/>for each story?"}
-    D -- No --> C
-    D -- Yes --> E["Write post.json<br/>kicker, headline, sub, sources, tags, caption"]
-    E --> F["Pick a free Pexels photo per story<br/>no agency photos, no public figures"]
-    F --> G["Fact-check: reopen every source page"]
-    G --> H{"9 stories survive?"}
-    H -- "No, and no replacement" --> H2["Post 8, or open no PR<br/>and tell Ritesh why"]
-    H -- Yes --> I["Test-render locally<br/>so no headline is too long"]
-    I --> J["Push branch post/DATE<br/>and open a pull request"]
-    J --> K["Build slides workflow<br/>download photos, render 10 slides"]
-    K --> L["Preview comment on the PR<br/>slides + caption"]
-    L --> M["Claude checks the rendered slides<br/>and fixes post.json if needed"]
-    M --> N["Push notification to Ritesh<br/>with the PR link"]
-    N --> O{"Ritesh merges the PR?"}
-    O -- "Comments instead" --> E
+    A["GitHub Actions, 7:00 PM IST<br/>(carousel.yml)"] --> B{"Today's post already exists<br/>or PAUSED file?"}
+    B -- Yes --> X0["Do nothing"]
+    B -- No --> C["Read the news feeds, last 24 hours<br/>skip filler and the last 3 days' stories"]
+    C --> D["Pick 9: 2 tech, 2 AI, 2 India, 2 markets, 1 world<br/>stories from 2+ outlets first"]
+    D --> D2{"At least 8 stories?"}
+    D2 -- No --> X1["No post today<br/>GitHub issue opened"]
+    D2 -- Yes --> E["Free AI reads each article<br/>kicker, headline, sub, tags<br/>numbers checked against the article"]
+    E --> F["Pexels photo per story<br/>no people, no repeats"]
+    F --> G["Render cover + 9 slides<br/>shorten text until it fits"]
+    G --> AP{"CAROUSEL_APPROVAL"}
+    AP -- "auto" --> P0["Commit to main"]
+    AP -- "pr (default)" --> J["Open a pull request<br/>with the slides and caption"]
+    J --> O{"You merge the PR?"}
     O -- "Before 8 PM" --> P["Publish at 8:00 PM"]
     O -- "8 to 9 PM" --> Q["Publish within about 15 min"]
     O -- "Not by 9 PM" --> X["Skip the day"]
+    P0 --> P
     P --> S{"PAUSED file in the repo?"}
     Q --> S
     S -- Yes --> X2["Post nothing"]
@@ -92,9 +90,9 @@ flowchart TD
 - **Reel every night**: 30 seconds, 41 transitions used in turn, different free music each time with the artist credited.
 - **Morning Stories**: yesterday's posts, styled like posts shared to a Story.
 - **One carousel a day**: a cover plus 9 story slides (10 is the Instagram API's limit), 1080x1350.
-- **Human approval in one tap**: merging the pull request in the GitHub app is the approval. Not merged by 9 PM means nothing is posted.
-- **Two-source rule**: a story is used only when 2 independent reliable outlets report it, or an official source plus 1 outlet. Sources are named on every slide and in the caption.
-- **Fact-check pass**: every number, name and date is checked again against the source pages before the PR opens.
+- **Human approval in one tap**: merging the carousel's pull request in the GitHub app is the approval. Not merged by 9 PM means nothing is posted. Set `CAROUSEL_APPROVAL=auto` to skip it.
+- **Two outlets first**: carousel stories carried by 2 or more outlets are picked first. Sources are named on every slide and in the caption.
+- **Number check**: any number the AI writes that isn't in the article gets the text rejected. The PR lists every source link for your own check.
 - **No repeats**: stories from the last 3 days are skipped unless there is a big new development.
 - **Safe photos**: only Pexels or Pixabay, enforced in code. No news-agency photos, no photos of public figures.
 - **Preview before posting**: the PR gets a comment with every slide and the exact caption.
@@ -112,9 +110,8 @@ flowchart TD
 | 11:00 AM | Image post (prefers tech) | same |
 | 2:00 PM | Image post (prefers AI) | same |
 | 5:00 PM | Image post (prefers India) | same |
-| ~7:00 PM | Claude researches, writes and fact-checks 9 stories, then opens a PR | Claude scheduled task, [docs/DAILY_TASK.md](docs/DAILY_TASK.md) |
-| ~7:40 PM | Photos downloaded, 10 slides rendered, preview commented on the PR | `.github/workflows/build-slides.yml` |
-| ~7:45 PM | Push notification to you with the PR link | Claude app |
+| ~7:05 PM | 9 stories picked, written by the free AI, photos found, 10 slides rendered; a PR opens with the preview | `.github/workflows/carousel.yml` |
+| ~7:05 PM | GitHub notifies you of the new PR | GitHub app |
 | Before 8:00 PM | **You merge the PR = approval** | GitHub app on your phone |
 | 8:00 PM | Posted to Instagram | `.github/workflows/publish.yml` |
 | 8:00-9:00 PM | A later merge is posted within about 15 minutes | same |
@@ -137,7 +134,7 @@ Colours: navy `#0E1A33`, amber `#F5A524`, orange `#D9480F`. Fonts: Montserrat (h
 
 ## Set it up
 
-You need a GitHub repository (this one), an Instagram professional account, a Meta app, and the Claude app.
+You need a GitHub repository (this one), an Instagram professional account, a Meta app, and free Groq and Pexels keys.
 
 ### 1. Instagram account and token
 
@@ -166,23 +163,20 @@ Repository **variables** (same page, Variables tab):
 | `PUBLISH_ENABLED` | **Safety switch** for the automatic posts, Reel and Stories: nothing is posted until it is `true` |
 | `PUBLISH_POST`, `PUBLISH_REEL`, `PUBLISH_STORY` | set one to `false` to turn just that kind off |
 | `IG_API_HOST` | `graph.instagram.com` for Instagram Login tokens (default `graph.facebook.com`) |
+| `CAROUSEL_APPROVAL` | `pr` (default): the 8 PM carousel waits for your merge. `auto`: it posts with no approval |
+
+Also turn on **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**, so the
+carousel workflow can open its pull request.
 
 Run **Check Instagram token** once after adding or changing the token. It shows which accounts the token
 reaches and your publishing quota.
 
-### 3. The daily Claude task
+### 3. The carousel builder
 
-Create a Claude scheduled task at **7:00 PM IST** (cron `CRON_TZ=Asia/Kolkata 58 18 * * *` gives it two
-minutes' head start) that:
-
-1. Attaches this repository with push access and reads [docs/DAILY_TASK.md](docs/DAILY_TASK.md) completely.
-2. Writes `posts/<date>/post.json`, test-renders it with placeholder photos, and commits only `post.json`.
-3. Pushes branch `post/<date>` and opens the PR through the REST API.
-4. Waits for the build, looks at the rendered slides, and fixes anything wrong.
-5. Sends you the PR link and the 9 headlines.
-
-The task never merges and never posts. [docs/DAILY_TASK.md](docs/DAILY_TASK.md) is the single source of truth
-for the content rules; change that file to change what the task does.
+Nothing to set up beyond the keys: `.github/workflows/carousel.yml` runs at 7:00 PM IST. If a post for the day
+already exists (on `main` or a `post/<date>` branch), it does nothing, so you can still make a carousel by hand
+or with a Claude task ([docs/DAILY_TASK.md](docs/DAILY_TASK.md) has the instructions for one) and the workflow
+won't get in the way. Don't run both at the same time of day.
 
 ### 4. Test
 
@@ -190,19 +184,26 @@ for the content rules; change that file to change what the task does.
    with each slot, `reel` (needs today's carousel) and `stories`. The files appear under the run's
    **Artifacts**; the log lists every story skipped and why. Dry runs save nothing.
 2. When they look right, set the variable `PUBLISH_ENABLED=true`.
-3. Run **Build slides for approval** by hand with an existing date to check rendering.
-4. Run **Publish to Instagram** by hand with a date to post it straight away, ignoring the time window.
+3. Actions → **Build the 8 PM carousel** → Run workflow with **dry run** ticked; the slides appear under
+   **Artifacts**. Untick dry run to open the day's pull request.
+4. Run **Build slides for approval** by hand with an existing date to check rendering.
+5. Run **Publish to Instagram** by hand with a date to post it straight away, ignoring the time window.
    Leave a `PAUSED` file in place while testing if you don't want it to go out.
 
 ## How it works
 
 ### Choosing the news
 
-Claude covers the 24 hours up to 7 PM IST and picks 2 tech, 2 AI, 2 India, 2 global markets and 1 more (usually the biggest world story; a story
-can be both). It opens and reads every source page, never a search snippet. Rumours, single-outlet
-"sources say" stories, opinion, sports scores and celebrity gossip are skipped. Casualty numbers need 2
-agreeing sources and are written as "at least" or "according to". No opinions on parties, candidates or
-religions, and no medical, financial or legal advice.
+`newsbot/carousel.py` reads every feed in `feeds.txt` (tech, AI, India, markets and world), keeps stories under 24
+hours old, drops filler and anything in the last 3 days' carousels, and ranks the rest like the image posts do. It
+picks 2 tech, 2 AI, 2 India, 2 global markets and 1 world story, taking stories carried by 2 or more outlets first;
+a category short of news is filled from the best of the rest. The biggest story leads and becomes the cover. With
+fewer than 8 usable stories it makes no post and opens an issue.
+
+Each story is written by the free AI model from the full article, with the same number check as the image posts.
+Both outlets are named on the slide when 2 carry the story. The AI can still make mistakes: the pull request lists
+every source link so you can check the numbers before merging. No opinions on parties, candidates or religions,
+and no medical, financial or legal advice are asked of the AI, but it isn't a human editor.
 
 ### post.json
 
@@ -291,7 +292,8 @@ hashtags. If anything fails, the workflow opens a GitHub issue.
 | Post a date right now | Actions → **Publish to Instagram** → Run workflow, with the date |
 | Rebuild slides | Actions → **Build slides for approval** → Run workflow, with the date |
 | Change the content rules | Edit [docs/DAILY_TASK.md](docs/DAILY_TASK.md) |
-| Change the carousel time | Edit the cron lines in `publish.yml` and the Claude task's schedule together |
+| Change the carousel time | Edit the cron lines in `carousel.yml` and `publish.yml` together |
+| Post the carousel without approval | Set the variable `CAROUSEL_APPROVAL=auto` |
 | Change the post, Reel or Story times | Edit the cron lines and the `case` list in `auto.yml` together |
 | Pause only the automatic posts | Set the variable `PUBLISH_ENABLED=false` |
 | Turn one kind off | Set `PUBLISH_POST`, `PUBLISH_REEL` or `PUBLISH_STORY` to `false` |
@@ -303,7 +305,7 @@ hashtags. If anything fails, the workflow opens a GitHub issue.
 
 | Problem | Fix |
 | --- | --- |
-| No PR by 7:45 PM | Check the Claude task's last run. With too little reliable news, the task sends a message instead of a half-done PR |
+| No PR by 7:30 PM | Check the **Build the 8 PM carousel** run and any new issue. Is Actions allowed to create pull requests? |
 | Build failed on the PR | Usually a photo that won't download or a headline that's too long. Fix `post.json` and push |
 | Merged but nothing posted | Was it merged after 9 PM? Is there a `PAUSED` file? Check the **Publish to Instagram** run and any new issue |
 | `Cannot parse access token` | Token type and host don't match. `IG` tokens need `IG_API_HOST=graph.instagram.com` |
@@ -338,7 +340,9 @@ Install the fonts in `fonts/` first so Cairo can find them.
 
 | Path | Purpose |
 | --- | --- |
-| `docs/DAILY_TASK.md` | Full instructions for the daily Claude task |
+| `.github/workflows/carousel.yml` | Builds the 8 PM carousel and opens its pull request |
+| `newsbot/carousel.py` | Picks, writes and renders the carousel's 9 stories |
+| `docs/DAILY_TASK.md` | Instructions for an optional Claude task that builds the carousel instead |
 | `posts/<date>/` | `post.json`, `img/`, `slides/`, `caption.txt`, `published.json` |
 | `generator/fetch_images.py` | Downloads the Pexels/Pixabay photos |
 | `generator/render.py` | Draws the cover and story slides, writes the caption |
@@ -360,11 +364,11 @@ Install the fonts in `fonts/` first so Cairo can find them.
 
 ## Rules the content follows
 
-- Only stories reported by at least 2 reliable, independent sources; sources named on every slide.
+- Stories reported by 2 or more outlets first; sources named on every slide.
 - Photos only from Pexels or Pixabay; no news-agency photos and no photos of public figures.
 - Neutral wording, no opinions on parties or religions, no medical, financial or legal advice.
 - At most 5 hashtags per post (Instagram's limit).
-- AI-assisted and human-approved; stated on the cover and in every caption.
+- AI-assisted, and human-approved unless `CAROUSEL_APPROVAL=auto`; stated in every caption.
 
 ## Credits and licences
 
