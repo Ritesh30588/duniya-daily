@@ -16,6 +16,7 @@ import datetime as dt, json, os, subprocess, sys, time, urllib.parse, urllib.req
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 # Unified Login (system-user token) uses graph.facebook.com; Instagram Login uses graph.instagram.com.
 API = f"https://{os.environ.get('IG_API_HOST') or 'graph.facebook.com'}/{os.environ.get('IG_API_VERSION') or 'v25.0'}"
+DEFAULT_IG_USER_ID = "17841469230658306"  # @theduniyadaily (public account ID, not a secret)
 START, END = dt.time(20, 0), dt.time(21, 0)
 GRACE_MIN = 30  # a late scheduled run may still post an approval that landed before 9 PM
 
@@ -88,9 +89,7 @@ def main():
         raise SystemExit("The caption has more than 5 hashtags; Instagram allows 5.")
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
     repo = os.environ["GITHUB_REPOSITORY"]
-    user = os.environ.get("IG_USER_ID")
-    if not user:
-        raise SystemExit("Add the IG_USER_ID secret (the Instagram account ID); run the 'Check Instagram token' workflow to find it.")
+    user = os.environ.get("IG_USER_ID") or DEFAULT_IG_USER_ID
 
     children = []
     for f in slides:

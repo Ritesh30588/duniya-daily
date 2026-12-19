@@ -12,10 +12,10 @@ jobs:
       - name: Look up the token
         env:
           T: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID || '17841469230658306' }}
         run: |
           show() { echo "== $1"; curl -sS "$2" | sed "s/${T}/***/g"; echo; }
-          show "Facebook host: me" "https://graph.facebook.com/v25.0/me?fields=id,name&access_token=${T}"
+          show "Facebook host: me" "https://graph.facebook.com/v25.0/me?fields=id,name,user_id,username&access_token=${T}"
           show "Facebook host: Instagram accounts of the token" "https://graph.facebook.com/v25.0/me/instagram_accounts?fields=id,username&access_token=${T}"
           show "Facebook host: Instagram business accounts via pages" "https://graph.facebook.com/v25.0/me/accounts?fields=name,instagram_business_account{id,username}&access_token=${T}"
           show "Instagram host: me" "https://graph.instagram.com/v25.0/me?fields=user_id,username&access_token=${T}"
