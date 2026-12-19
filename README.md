@@ -36,9 +36,8 @@ Repository secrets (Settings → Secrets and variables → Actions):
 
 | Secret | What it is |
 | --- | --- |
-| `IG_USER_ID` | optional; looked up from the token when missing |
-| `IG_ACCESS_TOKEN` | a long-lived Instagram User access token with `instagram_business_basic` and `instagram_business_content_publish` |
-| `GH_PAT` | a fine-grained token for this repository with "Secrets: Read and write", used only to refresh the Instagram token every 2 weeks |
+| `IG_USER_ID` | the Instagram account ID of @theduniyadaily (the "Check Instagram token" workflow shows it) |
+| `IG_ACCESS_TOKEN` | the never-expiring system-user token from the Meta app (Instagram API with Unified Login), with `instagram_basic` and `instagram_content_publish` |
 
 ## Rules the content follows
 
