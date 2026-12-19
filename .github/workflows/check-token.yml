@@ -1,0 +1,19 @@
+name: Check Instagram token
+
+# Run by hand after adding or changing the IG_ACCESS_TOKEN secret.
+# Prints the connected account and how many API posts were used in the last 24 hours.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Who is this token for?
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          me=$(curl -sS --fail-with-body "https://graph.instagram.com/v25.0/me?fields=user_id,username,account_type&access_token=${IG_ACCESS_TOKEN}") || { echo "Token is not working: $me"; exit 1; }
+          echo "$me"
+          uid=$(echo "$me" | python3 -c 'import json,sys; print(json.load(sys.stdin)["user_id"])')
+          curl -sS "https://graph.instagram.com/v25.0/${uid}/content_publishing_limit?fields=quota_usage,config&access_token=${IG_ACCESS_TOKEN}"

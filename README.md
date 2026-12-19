@@ -7,8 +7,8 @@ the day's top world, tech, AI and India stories as a carousel, every evening at 
 
 | Time | What happens | Where |
 | --- | --- | --- |
-| 7:00 PM | Claude researches the last 24 hours, picks 8 stories with 2+ sources each, fact-checks them, and writes `posts/<date>/post.json` | Claude scheduled task ([docs/DAILY_TASK.md](docs/DAILY_TASK.md)) |
-| ~7:40 PM | A pull request opens; the build workflow downloads Pexels photos, renders 10 slides and comments a preview | `.github/workflows/build-slides.yml` |
+| 7:00 PM | Claude researches the last 24 hours, picks 9 stories with 2+ sources each, fact-checks them, and writes `posts/<date>/post.json` | Claude scheduled task ([docs/DAILY_TASK.md](docs/DAILY_TASK.md)) |
+| ~7:40 PM | A pull request opens; the build workflow downloads Pexels photos, renders 10 slides (cover + 9 stories) and comments a preview | `.github/workflows/build-slides.yml` |
 | Before 8:00 PM | **You merge the pull request in the GitHub app = approval** | your phone |
 | 8:00 PM | Posted to Instagram through the official API | `.github/workflows/publish.yml` |
 | 8:00-9:00 PM | A later merge is posted within about 15 minutes | same |
@@ -36,7 +36,7 @@ Repository secrets (Settings → Secrets and variables → Actions):
 
 | Secret | What it is |
 | --- | --- |
-| `IG_USER_ID` | the Instagram professional account ID of @theduniyadaily |
+| `IG_USER_ID` | optional; looked up from the token when missing |
 | `IG_ACCESS_TOKEN` | a long-lived Instagram User access token with `instagram_business_basic` and `instagram_business_content_publish` |
 | `GH_PAT` | a fine-grained token for this repository with "Secrets: Read and write", used only to refresh the Instagram token every 2 weeks |
 
@@ -46,7 +46,7 @@ Repository secrets (Settings → Secrets and variables → Actions):
 - Photos only from Pexels or Pixabay; no news-agency photos and no photos of public figures.
 - Neutral wording, no opinions on parties or religions, no medical, financial or legal advice.
 - At most 5 hashtags per post (Instagram's limit).
-- AI-assisted and human-approved; stated on the last slide and in every caption.
+- AI-assisted and human-approved; stated on the cover and in every caption.
 
 ## Run the generator locally
 

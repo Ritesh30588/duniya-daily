@@ -7,7 +7,7 @@ the post goes out only after Ritesh merges the pull request.
 ## 1. Find the news (7:00-7:15 PM)
 
 - Cover the last 24 hours up to now (7 PM IST today).
-- Pick exactly 8 stories: about 3 world, 3 tech/AI (companies such as Microsoft, Google, Salesforce, OpenAI, Nvidia), 2 India. A story may be both India and tech.
+- Pick exactly 9 stories: about 3 world, 3 tech/AI (companies such as Microsoft, Google, Salesforce, OpenAI, Nvidia), 3 India. (The Instagram API allows 10 slides: 1 cover + 9 stories. There is no closing slide.) A story may be both India and tech.
 - A story is used only if at least 2 independent, reliable outlets report it (Reuters, AP, AFP, PTI, BBC, CNBC, Bloomberg, The Hindu, Indian Express, Business Standard, Mint, Economic Times, TechCrunch, The Verge), or it comes from an official source (company newsroom, court order, government release) plus 1 outlet.
 - Open each source page and read it. Never rely on a search snippet.
 - Skip rumours, "sources say" stories with one outlet, opinion pieces, sports scores, celebrity gossip, and stories older than 24 hours.
@@ -35,22 +35,21 @@ Post-level fields:
 - `date`: today, `YYYY-MM-DD`.
 - `photos`: `{key: Pexels photo page URL}` for every story, plus the cover background if it is a separate key. Find photos with web search on `site:pexels.com <subject>`. Use only pexels.com (or pixabay.com). Never news-agency photos, never photos of public figures or politicians, never logos used in a misleading way. Generic scenes are best: a tanker, a city skyline, a lab, a phone, a courtroom, a port.
 - `cover`: `{"background": "<key of the biggest story>", "circles": [6 other keys]}`.
-- `question`: a comment question for the last slide, e.g. "Which story surprised you most? Comment below."
 - `caption`, in this order:
-  1. Hook line: the 2-3 biggest stories in a few words + "Here are today's 8 biggest stories 🌍👇".
-  2. A numbered list, one line per story (1️⃣ to 8️⃣), plain facts.
+  1. Hook line: the 2-3 biggest stories in a few words + "Here are today's 9 biggest stories 🌍👇".
+  2. A numbered list, one line per story (1️⃣ to 9️⃣), plain facts.
   3. `💬` comment question, `🔖` save-and-share line, `➕ Follow @theduniyadaily for the day's top world, tech, AI and India news every evening at 8 PM.`
   4. `Sources: <outlets> (named on each slide).` and `Photos: Pexels (free licence). Made with AI assistance and checked by a human.`
   5. Exactly 5 hashtags: 4 topic tags chosen for the day + `#DuniyaDaily`. Instagram allows no more than 5.
 
 ## 3. Fact check (7:25-7:30 PM)
 
-Re-open every source page and check each headline, sub and caption line: every number, name, date and claim must match. Remove or fix anything that does not. If fewer than 8 stories survive, find a replacement or post 7 (the slides adapt).
+Re-open every source page and check each headline, sub and caption line: every number, name, date and claim must match. Remove or fix anything that does not. If fewer than 9 stories survive, find a replacement or post 8 (the slides adapt).
 
 ## 4. Open the pull request (by 7:40 PM)
 
 1. Create branch `post/<YYYY-MM-DD>` from `main` and commit only `posts/<YYYY-MM-DD>/post.json`.
-2. Open a pull request to `main` titled `Duniya Daily <D Mon YYYY>: approve to post at 8 PM`. Body: the 8 headlines and the source links.
+2. Open a pull request to `main` titled `Duniya Daily <D Mon YYYY>: approve to post at 8 PM`. Body: the 9 headlines and the source links.
 3. The "Build slides for approval" workflow then downloads the photos, renders the slides and comments a preview. Wait for it (about 2-3 minutes). If it fails (a photo will not download, a headline is too long), fix `post.json` and push again.
 4. Send a short push notification to Ritesh with the pull request link.
 
