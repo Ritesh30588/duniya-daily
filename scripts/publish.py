@@ -7,7 +7,7 @@ Rules (all times IST):
   * Approved 8:00-9:00 PM    -> posted at the next run (within about 15 minutes).
   * Not approved by 9:00 PM  -> nothing is posted that day.
 
-Needs repository secrets IG_USER_ID and IG_ACCESS_TOKEN
+Needs the repository secret IG_ACCESS_TOKEN (IG_USER_ID is optional; it is looked up from the token)
 (Instagram API with Instagram Login, instagram_business_content_publish permission).
 """
 import datetime as dt, json, os, subprocess, sys, time, urllib.parse, urllib.request
@@ -86,7 +86,7 @@ def main():
         raise SystemExit("The caption has more than 5 hashtags; Instagram allows 5.")
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
     repo = os.environ["GITHUB_REPOSITORY"]
-    user = os.environ["IG_USER_ID"]
+    user = os.environ.get("IG_USER_ID") or api("GET", "me", fields="user_id,username")["user_id"]
 
     children = []
     for f in slides:
