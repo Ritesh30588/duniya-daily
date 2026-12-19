@@ -11,8 +11,8 @@ India and global markets news, **fully automatically**. Every day (IST):
 That is 6 tiles a day (4 posts, the carousel and the Reel): exactly two rows of the profile grid.
 
 There is no approval step, and nothing is stored: each run makes its post, publishes it and throws the files
-away. It runs on GitHub Actions with free services (Groq for the writing, Pixabay and Openverse for photos,
-Openverse for music) and the official Instagram API. No Claude subscription, phone, server or database is needed.
+away. It runs on GitHub Actions with free services (Groq for the writing, Pixabay and Wikimedia Commons for photos,
+Openverse and Wikimedia Commons for music) and the official Instagram API. No Claude subscription, phone, server or database is needed.
 
 ## Flow
 
@@ -29,7 +29,7 @@ flowchart TD
     E -- No --> X["Skip this slot"]
     E -- Yes --> W["Free AI (Groq) reads each article<br/>writes headline, summary, caption"]
     W -- "Number not in the article" --> W2["Ask once more,<br/>else use the feed's text"]
-    W --> PH["Free photo per story<br/>Pixabay, else Openverse"]
+    W --> PH["Free photo per story<br/>Pixabay, else Wikimedia Commons"]
     W2 --> PH
     PH --> G{"Post or carousel?"}
     G -- Post --> I["Draw the image<br/>cream or navy tile"]
@@ -38,7 +38,7 @@ flowchart TD
     S -- "9:30 PM Reel" --> R0{"Today's carousel<br/>on Instagram?"}
     R0 -- No --> X
     R0 -- Yes --> R1["Download its cover + 4 slides"]
-    M["Openverse<br/>a new CC0 / CC BY track"] --> R2
+    M["Openverse or Wikimedia Commons<br/>a new free-licence track"] --> R2
     R1 --> R2["30-second video<br/>transitions + music"]
 
     S -- "10 AM Stories" --> T["Download yesterday's posts<br/>from Instagram, put each on navy"]
@@ -61,7 +61,7 @@ flowchart TD
 - **News mix**: image posts prefer markets (8 AM), tech (11 AM), AI (2 PM) and India (5 PM); the carousel takes 2 tech, 2 AI, 2 India, 2 global markets and 1 world story.
 - **News filter**: skips deals, gift guides, reviews, how-tos, questions, opinion and live blogs; ranks real news higher, stories carried by several outlets first; never repeats a story from the last 3 days' posts.
 - **Free AI writing** (Groq): reads the full article and writes the headline, summary and caption. Any number that isn't in the article gets the answer rejected.
-- **A photo on every post and slide**: free-licence photos from Pixabay, or Openverse when there's no Pixabay key, avoiding photos of people.
+- **A photo on every post and slide**: free-licence photos from Pixabay, or Wikimedia Commons when there's no Pixabay key, avoiding photos of people.
 - **Longer story in the caption**: the image shows the short version and says "Read more in the caption" when there is more.
 - **Checkerboard grid**: image posts alternate cream and navy; the carousel cover is light, the Reel cover navy.
 - **Reel every night**: 30 seconds, 41 transitions in turn, different free music each time with the artist credited.
@@ -104,7 +104,7 @@ for a post, 8 for the carousel.
 | `IG_ACCESS_TOKEN` | the token from step 1 |
 | `IG_USER_ID` | the Instagram account ID (not the app ID). Run **Check Instagram token** to find it |
 | `GROQ_API_KEY` | free: <https://console.groq.com/keys>. Without it the outlet's feed text is used |
-| `PIXABAY_API_KEY` | free: sign up at <https://pixabay.com>, then copy the key shown on <https://pixabay.com/api/docs/>. Without it photos come from Openverse (no key) |
+| `PIXABAY_API_KEY` | free: sign up at <https://pixabay.com>, then copy the key shown on <https://pixabay.com/api/docs/>. Strongly recommended: without it photos come from Wikimedia Commons, which has fewer news-style photos |
 | `PEXELS_API_KEY` | optional: only if you already have one |
 | `ANTHROPIC_API_KEY` | optional and paid: Claude writes instead of Groq. Leave it out to stay free |
 
@@ -142,7 +142,7 @@ things wrong, so look at the posts now and then; every image post's caption link
 ### Images
 
 `newsbot/photos.py` searches for the AI's photo words on Pixabay (Pixabay Content License: free, no credit needed),
-then on Openverse (public-domain photos first, then CC BY with the creator credited in the caption), avoiding photos
+then on Wikimedia Commons (public domain, CC0, CC BY and CC BY-SA, with the author credited in the caption), avoiding photos
 that look like they show people. No news-agency or article photos are used. If nothing is found, a navy globe graphic
 is drawn instead. `newsbot/single.py` draws the 1080x1350 image post and `generator/render.py` the carousel. The
 first image post of the day is cream, the next navy, and so on; with 6 tiles a day the 3-wide grid forms a
@@ -153,7 +153,7 @@ checkerboard. A skipped slot, posting by hand, deleting or pinning can shift the
 `generator/reel.py` uses today's carousel cover and first 4 slides, downloaded from Instagram, puts each on a
 1080x1920 navy frame (so nothing sits under Instagram's buttons), adds a slow zoom, and joins them with 4 of the 41
 effects in `TRANSITIONS` (the day of the year picks where to start, so all of them come round). Music is an
-instrumental CC0 or CC BY track from [Openverse](https://openverse.org), not one used in the last 30 days' Reels,
+instrumental free-licence track from [Openverse](https://openverse.org) or Wikimedia Commons, not one used in the last 30 days' Reels,
 evened out in loudness. **Keep the credit in the caption: CC BY requires it.** If fetching fails, a file from
 `assets/music/` is used, else the Reel is silent. Nobody listens to a track before it is posted, so automated
 copyright claims are still possible. The video is uploaded straight to Instagram.
@@ -190,8 +190,8 @@ files for 1 day.
 | --- | --- |
 | Nothing is posted | Is `PUBLISH_ENABLED` exactly `true`? Is there a `PAUSED` file? Check the latest **Duniya Daily** run and any new issue |
 | `Cannot parse access token` | The token type and host don't match. `IG` tokens need `IG_API_HOST=graph.instagram.com` |
-| Photos are often off-topic | Add the `PIXABAY_API_KEY` secret; Openverse has fewer news-style photos |
-| Captions are the outlet's short excerpt | Add the `GROQ_API_KEY` secret; look for `[writer]` lines in the log |
+| Photos are often off-topic | Add the `PIXABAY_API_KEY` secret; Wikimedia Commons has fewer news-style photos |
+| Captions are the outlet's short excerpt | Add the `GROQ_API_KEY` secret; look for `[writer]` lines in the log. On Groq's free plan the bot waits out rate limits, so the carousel takes a few minutes |
 | No carousel | Look for `Only N usable stories` in the 7:40 PM run's log |
 | No Reel | The Reel needs today's carousel on Instagram. Look for `[music]` lines if it has no music |
 | Reel upload fails | Reels use resumable upload, which needs the Facebook-login (system-user) token |
@@ -231,7 +231,7 @@ python scripts/run.py stories --dry-run --out out/stories           # needs IG_A
 | `feeds.txt` | News feeds |
 | `newsbot/news.py` | Feeds, filter and ranking |
 | `newsbot/writer.py` | Reads the article and writes the text with the free AI model |
-| `newsbot/photos.py` | Free photo search (Pixabay, Openverse) |
+| `newsbot/photos.py` | Free photo search (Pixabay, Wikimedia Commons) |
 | `newsbot/single.py`, `generator/render.py` | Image post and carousel drawing |
 | `newsbot/carousel.py` | Picks and writes the carousel's 9 stories |
 | `generator/reel.py`, `generator/stories.py` | Reel video and Story images |
@@ -249,6 +249,6 @@ python scripts/run.py stories --dry-run --out out/stories           # needs IG_A
 
 ## Credits and licences
 
-- Photos: Pixabay Content License, or CC0 / CC BY from Openverse (credited in the caption).
-- Music: CC0 or CC BY from Openverse, credited in each Reel's caption.
+- Photos: Pixabay Content License, or public domain / CC from Wikimedia Commons (credited in the caption).
+- Music: free licences from Openverse or Wikimedia Commons, credited in each Reel's caption.
 - Fonts: Montserrat and Inter, SIL Open Font License (`fonts/`).

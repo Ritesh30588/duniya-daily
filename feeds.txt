@@ -10,16 +10,17 @@ tech     https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms
 ai       https://techcrunch.com/category/artificial-intelligence/feed/
 ai       https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
 ai       https://analyticsindiamag.com/feed/
-ai       https://venturebeat.com/category/ai/feed/
+ai       https://the-decoder.com/feed/
+ai       https://www.artificialintelligence-news.com/feed/
 india    https://www.thehindu.com/news/national/feeder/default.rss
-india    https://indianexpress.com/section/india/feed/
-india    https://www.livemint.com/rss/news
-india    https://www.business-standard.com/rss/home_page_top_stories.rss
+india    https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms
+india    https://feeds.feedburner.com/ndtvnews-india-news
+india    https://www.livemint.com/rss/politics
 markets  https://www.cnbc.com/id/10000664/device/rss/rss.html
 markets  https://www.livemint.com/rss/markets
 markets  https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
 markets  https://feeds.bbci.co.uk/news/business/rss.xml
-markets  https://www.business-standard.com/rss/markets-106.rss
+markets  https://www.moneycontrol.com/rss/marketreports.xml
 # World news, used for the 8 PM carousel's 9th story
 world    https://feeds.bbci.co.uk/news/world/rss.xml
 world    https://www.aljazeera.com/xml/rss/all.xml

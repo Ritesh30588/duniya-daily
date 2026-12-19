@@ -2,7 +2,7 @@
 
 Each slide (1080x1350) sits on a navy 1080x1920 frame, so nothing important falls under
 Instagram's Reel buttons. Slides change with effects from TRANSITIONS, starting at a
-different place each day so all of them come round. Music: an instrumental CC0 / CC BY track from Openverse,
+different place each day so all of them come round. Music: an instrumental CC0 / CC BY track from Openverse or Wikimedia Commons,
 credited in the caption; if that fails, a file from assets/music/, else silence.
 """
 import datetime as dt, json, os, random, re, shutil, subprocess, tempfile, urllib.parse, urllib.request
@@ -107,6 +107,46 @@ def openverse_track(used, tmp):
     return None
 
 
+def commons_track(used, tmp):
+    """Fallback: an instrumental CC0 / CC BY / CC BY-SA / public-domain track from Wikimedia Commons."""
+    if os.environ.get("MUSIC_FETCH", "true").lower() == "false":
+        return None
+    for q in random.sample(["instrumental music", "piano music", "ambient music", "electronic music",
+                            "orchestral music", "guitar instrumental"], 3):
+        try:
+            url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(
+                {"action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrlimit": 40,
+                 "gsrsearch": f"{q} filetype:audio", "prop": "imageinfo", "iiprop": "url|size|extmetadata"})
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+                pages = list((json.load(r).get("query", {}).get("pages") or {}).values())
+        except Exception as e:
+            print(f"[music] Commons search '{q}' failed: {e}")
+            continue
+        random.shuffle(pages)
+        for p in pages:
+            ii = (p.get("imageinfo") or [{}])[0]
+            meta = ii.get("extmetadata") or {}
+            lic = re.sub(r"<[^>]+>", "", (meta.get("LicenseShortName") or {}).get("value", "")).strip()
+            title = p.get("title", "")
+            if ii.get("descriptionurl") in used or (ii.get("duration") or 0) < 40 or "nc" in lic.lower() \
+                    or not re.match(r"(?i)(cc0|public domain|pd|cc by(-sa)? [\d.]+)", lic) \
+                    or re.search(r"(?i)speech|spoken|voice|vocal|song|lecture|interview|pronunciation", title):
+                continue
+            dest = os.path.join(tmp, "music" + os.path.splitext(ii["url"])[1])
+            try:
+                with urllib.request.urlopen(urllib.request.Request(ii["url"], headers=UA), timeout=60) as r:
+                    open(dest, "wb").write(r.read())
+            except Exception as e:
+                print(f"[music] download failed: {e}")
+                continue
+            artist = re.sub(r"<[^>]+>", "", (meta.get("Artist") or {}).get("value", "")).strip()[:60] or "unknown"
+            name = re.sub(r"^File:|\.\w+$", "", title)
+            credit = f"🎵 \"{name}\" by {artist} ({lic}, Wikimedia Commons): {ii.get('descriptionurl')}"
+            print(f"[music] {credit}")
+            return dest, credit, ii.get("descriptionurl")
+    return None
+
+
 def local_track():
     d = os.path.join(ROOT, "assets", "music")
     files = [f for f in os.listdir(d) if f.lower().endswith((".mp3", ".m4a", ".wav"))] if os.path.isdir(d) else []
@@ -143,7 +183,8 @@ def build(slides, headlines, total_stories, tags, out_dir, music=True, used_musi
                 effects.append(e)
         effects += ["fade"] * (n - 1 - len(effects))
 
-        track = (openverse_track(set(used_music), tmp) or local_track()) if music else None
+        track = (openverse_track(set(used_music), tmp) or commons_track(set(used_music), tmp)
+                 or local_track()) if music else None
         cmd = ["ffmpeg", "-y", "-v", "error"]
         for f in frames:
             cmd += ["-loop", "1", "-t", f"{per}", "-framerate", "30", "-i", f]
@@ -177,7 +218,7 @@ def build(slides, headlines, total_stories, tags, out_dir, music=True, used_musi
         lines.append(f"{nums[i]} {h}")
     lines += ["", f"All {total_stories} stories are in today's carousel on our profile.",
               f"➕ Follow {HANDLE} for the day's top tech, AI, India and markets news every evening at 8 PM.",
-              "Photos: free licence (Pixabay / Openverse). Made with AI assistance."]
+              "Photos: free licence (Pixabay / Wikimedia Commons). Made with AI assistance."]
     if track and track[1]:
         lines += ["", track[1]]
     lines += ["", " ".join([t for t in tags if t != "#DuniyaDaily"][:4] + ["#DuniyaDaily"])]

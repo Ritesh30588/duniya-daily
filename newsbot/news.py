@@ -23,6 +23,18 @@ NEWS_TOPICS = re.compile(
     r"salesforce|google|apple|meta|amazon|chip|semiconductor|acquire|acquisition|merger|funding|raises|ipo|"
     r"results|profit|revenue|earnings|layoff|ban|regulat|court|fine|lawsuit|hack|breach|security|"
     r"sensex|nifty|rbi|fed|rate|inflation|gdp|crude|oil|gold|rupee|dollar|tariff|trade|market|shares|stocks)\b", re.I)
+# A story must look like its feed's category, since general feeds carry other news too.
+CATEGORY_WORDS = {
+    "tech": re.compile(r"\b(tech|software|app|apps|chip|chips|semiconductor|smartphone|phone|iphone|android|"
+                       r"microsoft|salesforce|google|apple|amazon|meta|nvidia|intel|samsung|tesla|cloud|cyber|"
+                       r"hack|data|internet|startup|startups|it firm|tcs|infosys|wipro|5g|satellite|ev|electric vehicle|"
+                       r"windows|chatgpt|openai|ai)\b", re.I),
+    "ai": re.compile(r"\b(ai|artificial intelligence|openai|chatgpt|gpt|gemini|claude|anthropic|llm|model|"
+                     r"machine learning|deepmind|copilot|nvidia|robot|robots|agent|agents|genai)\b", re.I),
+    "markets": re.compile(r"\b(sensex|nifty|stock|stocks|shares|market|markets|index|indices|crude|oil|gold|"
+                          r"rupee|dollar|bond|yields|fed|rbi|rate|rates|inflation|ipo|earnings|results|profit|"
+                          r"economy|gdp|tariff|trade|wall street|nasdaq|dow|s&p|bitcoin|investors)\b", re.I),
+}
 WORD = re.compile(r"[a-z0-9]+")
 STOP = set("a an the of to in on for and or with by from at as is are was were be has have its it this that new "
            "says said after over into up out amid than more will can could may about".split())
@@ -136,6 +148,8 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, av
             why = "old or undated"
         elif FILLER_TITLE.search(it["title"]):
             why = "filler"
+        elif it["category"] in CATEGORY_WORDS and not CATEGORY_WORDS[it["category"]].search(it["title"]):
+            why = f"not really {it['category']}"
         elif it["url"] in " ".join(m.get("caption") or "" for m in posted or []) or \
                 any(similar(it["title"], u) for u in titles):
             why = "already used"

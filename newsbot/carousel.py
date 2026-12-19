@@ -111,7 +111,7 @@ def build(folder, date, items=None, posted=None):
               "🔖 Save this so you're up to date, and share it with a friend who never reads the news.",
               "➕ Follow @theduniyadaily for the day's top tech, AI, India and markets news every evening at 8 PM.", "",
               f"Sources: {', '.join(outlets[:8])}{' and others' if len(outlets) > 8 else ''} (named on each slide).",
-              ("Photos: free licence (Pixabay / Openverse). " if any(v != "generated" for v in photos_map.values()) else "")
+              ("Photos: free licence (Pixabay / Wikimedia Commons). " if any(v != "generated" for v in photos_map.values()) else "")
               + "Made with AI assistance.", ""] + ([f"Photo credits: {'; '.join(credits)}.", ""] if credits else []) + [
               " ".join(tags + ["#DuniyaDaily"])]
     post = {"date": date, "built_by": "github-actions", "photos": photos_map,

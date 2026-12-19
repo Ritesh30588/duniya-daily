@@ -8,7 +8,7 @@ Returns {"kicker", "headline", "sub", "body", "photo_query", "tags", "ai"}.
   rejected and the model is asked once more; if that fails too, the feed text is used.
 * Without a key, or if the AI fails, the feed's own title and excerpt are used.
 """
-import html, json, os, re, urllib.request
+import html, json, os, re, time, urllib.error, urllib.request
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; DuniyaDaily/1.0; +https://github.com/Ritesh30588/duniya-daily)"}
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -39,7 +39,7 @@ Article:
 {article}"""
 
 
-def article_text(url, limit=9000):
+def article_text(url, limit=6000):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
             page = r.read().decode("utf-8", errors="replace")
@@ -64,8 +64,19 @@ def call_ai(prompt):
                 "messages": [{"role": "user", "content": prompt}]}
         req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
             "Authorization": f"Bearer {key}", "Content-Type": "application/json", **UA})
-        with urllib.request.urlopen(req, timeout=90) as r:
-            return json.load(r)["choices"][0]["message"]["content"]
+        # The free plan allows only a few thousand tokens a minute: wait and retry when it says so.
+        for i in range(6):
+            try:
+                with urllib.request.urlopen(req, timeout=90) as r:
+                    return json.load(r)["choices"][0]["message"]["content"]
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or i == 5:
+                    raise
+                wait = min(90, float(e.headers.get("retry-after") or 20) + 2)
+                print(f"[writer] Groq rate limit; waiting {wait:.0f}s")
+                time.sleep(wait)
+                req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
+                    "Authorization": f"Bearer {key}", "Content-Type": "application/json", **UA})
     if os.environ.get("ANTHROPIC_API_KEY"):
         body = {"model": os.environ.get("ANTHROPIC_MODEL") or "claude-haiku-5-5", "max_tokens": 1500,
                 "messages": [{"role": "user", "content": prompt + "\n\nReply with the JSON object only."}]}
@@ -87,7 +98,8 @@ def check(out, source):
             return f"missing {k}"
     allowed = numbers(source)
     bad = numbers(" ".join(out[k] for k in ("kicker", "headline", "sub", "body"))) - allowed
-    bad = {n for n in bad if not (len(n) == 4 and n.startswith("20"))}  # years are fine
+    # Years and small counts (often written as words in the article) are fine.
+    bad = {n for n in bad if not (len(n) == 4 and n.startswith("20")) and not (n.isdigit() and int(n) <= 10)}
     if bad:
         return f"numbers not in the article: {', '.join(sorted(bad))}"
     if out["headline"].count("[") > 2:

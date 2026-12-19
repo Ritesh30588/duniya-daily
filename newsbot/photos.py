@@ -1,9 +1,10 @@
 """Find a free photo for a post or slide. Tries, in order:
 
 1. Pixabay (PIXABAY_API_KEY, free and instant at pixabay.com/api/docs): Pixabay Content License,
-   free for commercial use, no credit required.
-2. Openverse (no key needed): CC0 / public-domain photos first, then CC BY with the creator credited.
-3. Pexels (PEXELS_API_KEY, only if you already have one).
+   free for commercial use, no credit required. Best results.
+2. Pexels (PEXELS_API_KEY, only if you already have one).
+3. Wikimedia Commons (no key needed): public-domain, CC0, CC BY and CC BY-SA photos, with the
+   author and licence credited in the caption.
 
 Photos that look like they show people are avoided, and one run never uses a photo twice.
 Returns (path, credit, page URL) or None. The credit is "" when none is required.
@@ -39,26 +40,23 @@ def pixabay(q):
              "text": h.get("tags", ""), "credit": ""} for h in d.get("hits", [])]
 
 
-def openverse(q):
+def commons(q):
+    d = _get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(
+        {"action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrlimit": 30,
+         "gsrsearch": f"{q} filetype:bitmap", "prop": "imageinfo", "iiprop": "url|size|extmetadata",
+         "iiurlwidth": 1600}))
     out = []
-    for lic in ("cc0,pdm", "by"):
-        try:
-            d = _get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(
-                {"q": q, "license": lic, "category": "photograph", "aspect_ratio": "wide",
-                 "size": "large", "mature": "false", "page_size": 30}))
-        except Exception as e:
-            print(f"[photo] Openverse '{q}' failed: {e}")
+    for p in (d.get("query", {}).get("pages") or {}).values():
+        ii = (p.get("imageinfo") or [{}])[0]
+        meta = ii.get("extmetadata") or {}
+        lic = re.sub(r"<[^>]+>", "", (meta.get("LicenseShortName") or {}).get("value", "")).strip()
+        if (ii.get("width") or 0) < 1200 or ii.get("width", 0) < ii.get("height", 1) or \
+                not re.match(r"(?i)(cc0|public domain|pd|cc by(-sa)? [\d.]+)", lic) or "nc" in lic.lower():
             continue
-        for h in d.get("results", []):
-            if (h.get("width") or 0) < 1000:
-                continue
-            credit = "" if lic != "by" else \
-                f"Photo: \"{h.get('title') or 'Untitled'}\" by {h.get('creator') or 'unknown'}, CC BY {h.get('license_version') or ''}".strip()
-            out.append({"id": f"ov{h['id']}", "src": h["url"], "page": h.get("foreign_landing_url") or h["url"],
-                        "text": f"{h.get('title', '')} {' '.join(t.get('name', '') for t in h.get('tags') or [])}",
-                        "credit": credit})
-        if len(out) >= 5:
-            break
+        artist = re.sub(r"<[^>]+>", "", (meta.get("Artist") or {}).get("value", "")).strip()[:60] or "unknown"
+        credit = "" if re.match(r"(?i)(cc0|public domain|pd)", lic) else f"Photo: {artist}, {lic}, via Wikimedia Commons"
+        out.append({"id": f"wc{p.get('pageid')}", "src": ii.get("thumburl") or ii["url"],
+                    "page": ii.get("descriptionurl") or ii["url"], "text": p.get("title", ""), "credit": credit})
     return out
 
 
@@ -77,7 +75,7 @@ def find(query, dest, fallback_query=None):
     for q in [query, fallback_query]:
         if not q:
             continue
-        for source in (pixabay, openverse, pexels):
+        for source in (pixabay, pexels, commons):
             try:
                 cands = source(q)
             except Exception as e:
