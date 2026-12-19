@@ -3,7 +3,7 @@
 Usage: python generator/render.py posts/2026-12-20
 
 Reads   posts/<date>/post.json  and  posts/<date>/img/<key>.jpg
-Writes  posts/<date>/slides/01.jpg ... NN.jpg  (1080x1350, JPEG, Instagram API needs JPEG)
+Writes  posts/<date>/slides/01.jpg (cover) ... NN.jpg (one per story, no closing slide)  (1080x1350, JPEG, Instagram API needs JPEG)
 """
 import io, json, math, os, re, sys
 import cairocffi as cairo
@@ -191,6 +191,8 @@ def cover_slide(post, img_dir, out):
     c.set_source_rgb(*NAVY); c.move_to((W - c.text_extents(t1)[4]) / 2, y0 + 96); c.show_text(t1)
     t2 = "IN THE WORLD"
     c.set_source_rgb(*ORANGE); c.move_to((W - c.text_extents(t2)[4]) / 2, y0 + 96 + 88 * f); c.show_text(t2)
+    font(c, 22, False, "Inter"); t = "AI-assisted \u00b7 human-reviewed \u00b7 Photos: Pexels"
+    c.set_source_rgb(*GREY); c.move_to((W - c.text_extents(t)[4]) / 2, H - 92); c.show_text(t)
     font(c, 24); c.set_source_rgb(*NAVY); c.move_to(50, H - 40); c.show_text(HANDLE)
     sw = "SWIPE \u00bb"; c.set_source_rgb(*ORANGE); c.move_to(W - 50 - c.text_extents(sw)[4], H - 40); c.show_text(sw)
     save(s, out)
@@ -219,17 +221,16 @@ def main(folder):
         os.remove(os.path.join(out_dir, f))
     stories = post["stories"]
     total = len(stories)
-    if total + 2 > 10:
-        raise SystemExit(f"{total} stories + cover + closing = {total + 2} slides; the Instagram API allows 10.")
+    if total + 1 > 10:
+        raise SystemExit(f"{total} stories + cover = {total + 1} slides; the Instagram API allows 10.")
     if len(post["cover"]["circles"]) > len(CIRCLES):
         raise SystemExit("The cover has room for 6 circles at most.")
     cover_slide(post, img_dir, os.path.join(out_dir, "01.jpg"))
     for i, st in enumerate(stories, 1):
         story_slide(st, i, total, img_dir, os.path.join(out_dir, f"{i + 1:02d}.jpg"))
-    close_slide(post, os.path.join(out_dir, f"{total + 2:02d}.jpg"))
     with open(os.path.join(folder, "caption.txt"), "w", encoding="utf-8") as fh:
         fh.write(post["caption"].strip() + "\n")
-    print(f"Rendered {total + 2} slides into {out_dir}")
+    print(f"Rendered {total + 1} slides into {out_dir}")
 
 
 if __name__ == "__main__":
