@@ -128,6 +128,7 @@ def save(surface, path):
 
 
 def story_slide(st, n, total, img_dir, out):
+    last = n == total
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
     c.set_source_rgb(*WHITE); c.paint(); header(c)
     kicker = st["kicker"].upper()
@@ -159,8 +160,8 @@ def story_slide(st, n, total, img_dir, out):
         raise SystemExit(f"Story {n} ({st['key']}) is too long for the slide; shorten the headline or sub.")
     font(c, 24, False, "Inter"); c.set_source_rgb(*GREY)
     c.move_to(60, H - 48); c.show_text("Source: " + st["sources"])
-    font(c, 26); sw = "SWIPE \u00bb"
-    c.set_source_rgb(*ORANGE); c.move_to(W - 60 - c.text_extents(sw)[4], H - 48); c.show_text(sw)
+    font(c, 26); sw = HANDLE if last else "SWIPE \u00bb"
+    c.set_source_rgb(*(NAVY if last else ORANGE)); c.move_to(W - 60 - c.text_extents(sw)[4], H - 48); c.show_text(sw)
     save(s, out)
 
 
