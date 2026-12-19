@@ -186,7 +186,7 @@ def cover_slide(post, img_dir, out):
     c.set_source_rgb(*ORANGE); c.rectangle(0, iy + ih, W, 8); c.fill()
     y0 = iy + ih + 70
     yy, mm, dd = post["date"].split("-")
-    k = f"{int(dd)} {MONTHS[int(mm) - 1]} {yy}  \u00b7  {len(post['stories'])} STORIES  \u00b7  WORLD \u00b7 TECH \u00b7 AI \u00b7 INDIA"
+    k = f"{int(dd)} {MONTHS[int(mm) - 1]} {yy}  \u00b7  {len(post['stories'])} STORIES  \u00b7  TECH \u00b7 AI \u00b7 INDIA \u00b7 MARKETS"
     font(c, 26); c.set_source_rgb(*GREY); c.move_to((W - c.text_extents(k)[4]) / 2, y0); c.show_text(k)
     font(c, 80); t1 = "WHAT'S HAPPENING"; f = min(1, (W - 110) / c.text_extents(t1)[4]); font(c, 80 * f)
     c.set_source_rgb(*NAVY); c.move_to((W - c.text_extents(t1)[4]) / 2, y0 + 96); c.show_text(t1)
@@ -205,7 +205,7 @@ def close_slide(post, out):
     globe(c, W / 2, 400, 120)
     font(c, 70); t = "That's today's"; c.set_source_rgb(*WHITE); c.move_to((W - c.text_extents(t)[4]) / 2, 680); c.show_text(t)
     font(c, 96); t = "Duniya Daily."; c.set_source_rgb(*AMBER); c.move_to((W - c.text_extents(t)[4]) / 2, 800); c.show_text(t)
-    y = plain(c, f"Follow {HANDLE} for the top stories in world, tech, AI and India, every evening at {POST_TIME}.",
+    y = plain(c, f"Follow {HANDLE} for the top stories in tech, AI, India and markets, every evening at {POST_TIME}.",
               900, 38, W - 160, (0.85, 0.88, 0.94))
     plain(c, post.get("question", "Which story surprised you most? Comment below."), y + 30, 38, W - 160, WHITE, bold=True)
     font(c, 24, False, "Inter"); t = "Photos: Pexels \u00b7 AI-assisted, human-reviewed"
