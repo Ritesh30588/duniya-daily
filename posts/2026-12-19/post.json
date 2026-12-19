@@ -8,7 +8,8 @@
   "google": "https://www.pexels.com/photo/29257597/",
   "salesforce": "https://www.pexels.com/photo/18404579/",
   "studio": "https://www.pexels.com/photo/7086742/",
-  "port": "https://www.pexels.com/photo/13025947/"
+  "port": "https://www.pexels.com/photo/13025947/",
+  "phone": "https://www.pexels.com/photo/8204033/"
  },
  "cover": {
   "background": "tanker",
@@ -21,7 +22,6 @@
    "salesforce"
   ]
  },
- "question": "Which story surprised you most? Comment below.",
  "stories": [
   {
    "key": "tanker",
@@ -102,7 +102,17 @@
    "sources": "Business Standard, Tribune",
    "source_urls": [],
    "tags": "#IndiaUSTrade #Tariff #PiyushGoyal #Canada"
+  },
+  {
+   "key": "phone",
+   "kicker": "MADE-IN-INDIA AI",
+   "tag": "INDIA · AI",
+   "headline": "IIT Bombay's BharatGen Launches AI Search Across [22 Indian Languages]",
+   "sub": "Its Param 2 Embedding model is open-source and free for commercial use.",
+   "sources": "Analytics India Mag, DQ",
+   "source_urls": [],
+   "tags": "#BharatGen #IITBombay #IndianAI #IndicLanguages"
   }
  ],
- "caption": "Oil tankers hit, US troops warned, and Google's cheaper AI 👀 Here are today's 8 biggest stories 🌍👇\n\n1️⃣ Iran hits 8 oil tankers in one day; Brent crude nears $90. Petrol prices in India could feel it.\n2️⃣ Trump says US troops may leave South Korea unless Seoul pays more.\n3️⃣ UN approves a phased exit of peacekeepers from Lebanon in 2027. About 640 Indian soldiers serve there.\n4️⃣ Microsoft moves its quantum-safe deadline two years earlier, to 2027.\n5️⃣ Google launches Gemini Helium and says it cuts coding costs by 20–30%.\n6️⃣ Morgan Stanley cuts Salesforce's price target to $185.\n7️⃣ Bombay High Court stops AI platforms from cloning Shreya Ghoshal's voice.\n8️⃣ India accepts a 17% US tariff for now; Goyal says the rate can only go down.\n\n💬 Which story surprised you most? Tell us in the comments.\n🔖 Save this so you're up to date, and share it with a friend who never reads the news.\n➕ Follow @theduniyadaily for the day's top world, tech, AI and India news every evening at 8 PM.\n\nSources: Reuters, AP, CNBC, PTI, Microsoft, Business Standard, Deccan Herald and others (named on each slide).\nPhotos: Pexels (free licence). Made with AI assistance and checked by a human.\n\n#WorldNews #IndiaNews #TechNews #AINews #DuniyaDaily"
+ "caption": "Oil tankers hit, US troops warned, and Google's cheaper AI 👀 Here are today's 9 biggest stories 🌍👇\n\n1️⃣ Iran hits 8 oil tankers in one day; Brent crude nears $90. Petrol prices in India could feel it.\n2️⃣ Trump says US troops may leave South Korea unless Seoul pays more.\n3️⃣ UN approves a phased exit of peacekeepers from Lebanon in 2027. About 640 Indian soldiers serve there.\n4️⃣ Microsoft moves its quantum-safe deadline two years earlier, to 2027.\n5️⃣ Google launches Gemini Helium and says it cuts coding costs by 20–30%.\n6️⃣ Morgan Stanley cuts Salesforce's price target to $185.\n7️⃣ Bombay High Court stops AI platforms from cloning Shreya Ghoshal's voice.\n8️⃣ India accepts a 17% US tariff for now; Goyal says the rate can only go down.\n9️⃣ IIT Bombay's BharatGen launches AI search across 22 Indian languages.\n\n💬 Which story surprised you most? Tell us in the comments.\n🔖 Save this so you're up to date, and share it with a friend who never reads the news.\n➕ Follow @theduniyadaily for the day's top world, tech, AI and India news every evening at 8 PM.\n\nSources: Reuters, AP, CNBC, PTI, Microsoft, Business Standard, Deccan Herald, Analytics India Mag and others (named on each slide).\nPhotos: Pexels (free licence). Made with AI assistance and checked by a human.\n\n#WorldNews #IndiaNews #TechNews #AINews #DuniyaDaily"
 }
