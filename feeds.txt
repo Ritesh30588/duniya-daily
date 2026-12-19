@@ -1,0 +1,22 @@
+# News feeds for the 8, 11, 2 and 5 o'clock image posts.
+# One feed per line: <category> <RSS URL>. Categories: tech, ai, india, markets.
+# Lines starting with # are ignored.
+tech     https://techcrunch.com/feed/
+tech     https://www.theverge.com/rss/index.xml
+tech     https://feeds.arstechnica.com/arstechnica/technology-lab
+tech     https://www.cnbc.com/id/19854910/device/rss/rss.html
+tech     https://feeds.bbci.co.uk/news/technology/rss.xml
+tech     https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms
+ai       https://techcrunch.com/category/artificial-intelligence/feed/
+ai       https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
+ai       https://analyticsindiamag.com/feed/
+ai       https://venturebeat.com/category/ai/feed/
+india    https://www.thehindu.com/news/national/feeder/default.rss
+india    https://indianexpress.com/section/india/feed/
+india    https://www.livemint.com/rss/news
+india    https://www.business-standard.com/rss/home_page_top_stories.rss
+markets  https://www.cnbc.com/id/10000664/device/rss/rss.html
+markets  https://www.livemint.com/rss/markets
+markets  https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
+markets  https://feeds.bbci.co.uk/news/business/rss.xml
+markets  https://www.business-standard.com/rss/markets-106.rss

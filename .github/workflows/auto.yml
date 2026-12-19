@@ -1,0 +1,170 @@
+name: Automatic posts, Reel and Stories
+
+# All times IST. GitHub often starts scheduled runs late, so each one is scheduled a few
+# minutes early and waits for its slot. A run more than 90 minutes late is skipped.
+#   8:00, 11:00, 2:00, 5:00  one image post each       (news feeds + free AI + Pexels photo)
+#   10:00 AM                 yesterday's posts as Stories (4 image posts + the 8 PM carousel cover)
+#   9:30 PM                  a 30-second Reel from today's approved 8 PM carousel
+# The 8 PM carousel itself is in publish.yml and still needs your merge.
+on:
+  schedule:
+    - cron: "22 2 * * *"    # 8:00 AM post
+    - cron: "22 5 * * *"    # 11:00 AM post
+    - cron: "22 8 * * *"    # 2:00 PM post
+    - cron: "22 11 * * *"   # 5:00 PM post
+    - cron: "22 4 * * *"    # 10:00 AM Stories
+    - cron: "52 15 * * *"   # 9:30 PM Reel
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "What to make"
+        type: choice
+        options: [post, reel, stories]
+        default: post
+      slot:
+        description: "Image post slot"
+        type: choice
+        options: ["0800", "1100", "1400", "1700"]
+        default: "0800"
+      dry_run:
+        description: "Dry run: make the files (see Artifacts) but post nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: auto-posts
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: What to make
+        id: job
+        run: |
+          case "${{ github.event.schedule }}" in
+            "22 2 * * *")  echo "kind=post"    >> $GITHUB_OUTPUT; echo "slot=0800" >> $GITHUB_OUTPUT; echo "at=08:00" >> $GITHUB_OUTPUT ;;
+            "22 5 * * *")  echo "kind=post"    >> $GITHUB_OUTPUT; echo "slot=1100" >> $GITHUB_OUTPUT; echo "at=11:00" >> $GITHUB_OUTPUT ;;
+            "22 8 * * *")  echo "kind=post"    >> $GITHUB_OUTPUT; echo "slot=1400" >> $GITHUB_OUTPUT; echo "at=14:00" >> $GITHUB_OUTPUT ;;
+            "22 11 * * *") echo "kind=post"    >> $GITHUB_OUTPUT; echo "slot=1700" >> $GITHUB_OUTPUT; echo "at=17:00" >> $GITHUB_OUTPUT ;;
+            "22 4 * * *")  echo "kind=stories" >> $GITHUB_OUTPUT; echo "at=10:00" >> $GITHUB_OUTPUT ;;
+            "52 15 * * *") echo "kind=reel"    >> $GITHUB_OUTPUT; echo "at=21:30" >> $GITHUB_OUTPUT ;;
+            *) echo "kind=${{ github.event.inputs.kind }}" >> $GITHUB_OUTPUT; echo "slot=${{ github.event.inputs.slot }}" >> $GITHUB_OUTPUT ;;
+          esac
+
+      - name: Check the switches
+        id: sw
+        env:
+          KIND: ${{ steps.job.outputs.kind }}
+          PUBLISH_ENABLED: ${{ vars.PUBLISH_ENABLED }}
+          PUBLISH_POST: ${{ vars.PUBLISH_POST }}
+          PUBLISH_REEL: ${{ vars.PUBLISH_REEL }}
+          PUBLISH_STORY: ${{ vars.PUBLISH_STORY }}
+          DRY: ${{ github.event.inputs.dry_run }}
+        run: |
+          publish=true
+          if [ -f PAUSED ]; then echo "Posting is paused (PAUSED file)."; publish=false; fi
+          if [ "$PUBLISH_ENABLED" != "true" ]; then echo "PUBLISH_ENABLED is not true: dry run."; publish=false; fi
+          if [ "$DRY" = "true" ]; then echo "Dry run requested."; publish=false; fi
+          case "$KIND" in
+            post)    [ "$PUBLISH_POST" = "false" ]  && { echo "Image posts are off (PUBLISH_POST=false)."; publish=false; } ;;
+            reel)    [ "$PUBLISH_REEL" = "false" ]  && { echo "Reels are off (PUBLISH_REEL=false)."; publish=false; } ;;
+            stories) [ "$PUBLISH_STORY" = "false" ] && { echo "Stories are off (PUBLISH_STORY=false)."; publish=false; } ;;
+          esac
+          echo "publish=$publish" >> $GITHUB_OUTPUT
+
+      - name: Install fonts, FFmpeg and Python packages
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libcairo2 fontconfig ffmpeg > /dev/null
+          mkdir -p ~/.local/share/fonts && cp fonts/*.ttf fonts/*.otf ~/.local/share/fonts/ && fc-cache -f > /dev/null
+          pip install -q cairocffi pillow
+
+      - name: Make it
+        id: build
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          MAX_AGE_HOURS: ${{ vars.MAX_AGE_HOURS }}
+          MUSIC_FETCH: ${{ vars.MUSIC_FETCH }}
+          REEL_STORY_COUNT: ${{ vars.REEL_STORY_COUNT }}
+        run: |
+          case "${{ steps.job.outputs.kind }}" in
+            post) python scripts/auto.py post --slot "${{ steps.job.outputs.slot }}" ;;
+            *)    python scripts/auto.py "${{ steps.job.outputs.kind }}" ;;
+          esac
+
+      - name: Keep the files for review
+        if: steps.build.outputs.folder != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.job.outputs.kind }}-${{ steps.job.outputs.slot }}-${{ github.run_id }}
+          path: ${{ steps.build.outputs.folder }}
+          retention-days: 3
+
+      - name: Put the media where Instagram can fetch it
+        id: host
+        if: steps.build.outputs.folder != '' && steps.sw.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src="${{ steps.build.outputs.folder }}"
+          tmp=$(mktemp -d)
+          cp "$src"/*.jpg "$src"/*.mp4 "$tmp"/ 2>/dev/null || true
+          cd "$tmp"
+          git init -q -b media
+          git add . && git -c user.name=duniya-daily-bot -c user.email=duniya-daily-bot@users.noreply.github.com commit -qm "Media for ${{ steps.job.outputs.kind }} $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" media
+          base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)"
+          first=$(ls *.jpg | head -1)
+          for i in $(seq 1 12); do curl -sfI "$base/$first" > /dev/null && break; sleep 5; done
+          echo "base=$base" >> $GITHUB_OUTPUT
+
+      - name: Wait for the slot time
+        if: steps.host.outputs.base != '' && steps.job.outputs.at != ''
+        run: |
+          target=$(TZ=Asia/Kolkata date -d "today ${{ steps.job.outputs.at }}" +%s); now=$(date +%s)
+          if [ $((target - now)) -gt 0 ]; then echo "Waiting $((target - now))s"; sleep $((target - now)); fi
+          if [ $((now - target)) -gt 5400 ]; then echo "More than 90 minutes late; skipping this slot."; echo "late=true" >> $GITHUB_ENV; fi
+
+      - name: Publish on Instagram
+        if: steps.host.outputs.base != '' && env.late != 'true'
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+        run: |
+          kind="${{ steps.job.outputs.kind }}"; [ "$kind" = "post" ] && kind=image
+          python scripts/publish_media.py "$kind" "${{ steps.build.outputs.folder }}" "${{ steps.host.outputs.base }}"
+
+      - name: Save history and records
+        # Dry runs save nothing, so they never mark news as used.
+        if: always() && steps.sw.outputs.publish == 'true'
+        run: |
+          git config user.name "duniya-daily-bot"
+          git config user.email "duniya-daily-bot@users.noreply.github.com"
+          git add state posts 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto ${{ steps.job.outputs.kind }} ${{ steps.job.outputs.slot }} $(TZ=Asia/Kolkata date +%F)"
+            for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin main && break; sleep 5; done
+          fi
+
+      - name: Open an issue if it failed
+        if: failure() && steps.sw.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Duniya Daily: ${{ steps.job.outputs.kind }} ${{ steps.job.outputs.slot }} failed ($(TZ=Asia/Kolkata date +%F))" \
+            --body "Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

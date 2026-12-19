@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 preview.md
+# Big media from the automatic posts stays out of main; the workflow hosts it on the `media` branch.
+posts/*/singles/*/*.jpg
+posts/*/stories/*.jpg
+posts/*/reel/*.mp4
+posts/*/reel/*.jpg

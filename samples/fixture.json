@@ -1,0 +1,7 @@
+[
+ {"category": "markets", "title": "Sensex Falls 600 Points as Crude Oil Nears $90 After Gulf Tanker Attacks", "url": "https://example.com/markets/sensex-crude", "summary": "The BSE Sensex closed 600 points lower on Friday as Brent crude rose close to $90 a barrel after attacks on oil tankers in the Gulf. Oil marketing companies and airlines fell the most, while upstream producers gained. Analysts said higher crude could widen India's import bill.", "outlet": "Mint", "hours_ago": 2},
+ {"category": "markets", "title": "Brent crude nears $90 as Gulf tanker attacks rattle markets", "url": "https://example.com/cnbc/brent", "summary": "Oil prices jumped.", "outlet": "CNBC", "hours_ago": 3},
+ {"category": "tech", "title": "Best Black Friday deals on laptops", "url": "https://example.com/deals", "summary": "Deals.", "outlet": "The Verge", "hours_ago": 1},
+ {"category": "tech", "title": "Microsoft moves its quantum-safe deadline two years earlier to 2027", "url": "https://example.com/msft", "summary": "Microsoft said it now plans to finish moving its products to quantum-safe encryption by 2027.", "outlet": "The Verge", "hours_ago": 5},
+ {"category": "ai", "title": "Old AI story", "url": "https://example.com/old", "summary": "Old.", "outlet": "TechCrunch", "hours_ago": 40}
+]
