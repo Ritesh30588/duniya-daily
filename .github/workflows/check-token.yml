@@ -1,7 +1,7 @@
 name: Check Instagram token
 
 # Run by hand after adding or changing the IG_ACCESS_TOKEN secret.
-# Prints the connected account and how many API posts were used in the last 24 hours.
+# Shows which accounts the token can reach and finds the Instagram account ID.
 on:
   workflow_dispatch:
 
@@ -9,11 +9,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Who is this token for?
+      - name: Look up the token
         env:
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          T: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: |
-          me=$(curl -sS --fail-with-body "https://graph.instagram.com/v25.0/me?fields=user_id,username,account_type&access_token=${IG_ACCESS_TOKEN}") || { echo "Token is not working: $me"; exit 1; }
-          echo "$me"
-          uid=$(echo "$me" | python3 -c 'import json,sys; print(json.load(sys.stdin)["user_id"])')
-          curl -sS "https://graph.instagram.com/v25.0/${uid}/content_publishing_limit?fields=quota_usage,config&access_token=${IG_ACCESS_TOKEN}"
+          show() { echo "== $1"; curl -sS "$2" | sed "s/${T}/***/g"; echo; }
+          show "Facebook host: me" "https://graph.facebook.com/v25.0/me?fields=id,name&access_token=${T}"
+          show "Facebook host: Instagram accounts of the token" "https://graph.facebook.com/v25.0/me/instagram_accounts?fields=id,username&access_token=${T}"
+          show "Facebook host: Instagram business accounts via pages" "https://graph.facebook.com/v25.0/me/accounts?fields=name,instagram_business_account{id,username}&access_token=${T}"
+          show "Instagram host: me" "https://graph.instagram.com/v25.0/me?fields=user_id,username&access_token=${T}"
+          if [ -n "$IG_USER_ID" ]; then
+            show "IG_USER_ID account" "https://graph.facebook.com/v25.0/${IG_USER_ID}?fields=id,username&access_token=${T}"
+            show "Publishing quota" "https://graph.facebook.com/v25.0/${IG_USER_ID}/content_publishing_limit?fields=quota_usage,config&access_token=${T}"
+          fi

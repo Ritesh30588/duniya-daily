@@ -7,13 +7,15 @@ Rules (all times IST):
   * Approved 8:00-9:00 PM    -> posted at the next run (within about 15 minutes).
   * Not approved by 9:00 PM  -> nothing is posted that day.
 
-Needs the repository secret IG_ACCESS_TOKEN (IG_USER_ID is optional; it is looked up from the token)
+Needs repository secrets IG_ACCESS_TOKEN and IG_USER_ID. Works with a Unified Login system-user token
+(graph.facebook.com, default) or an Instagram Login token (set the IG_API_HOST variable to graph.instagram.com).
 (Instagram API with Instagram Login, instagram_business_content_publish permission).
 """
 import datetime as dt, json, os, subprocess, sys, time, urllib.parse, urllib.request
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-API = f"https://graph.instagram.com/{os.environ.get('IG_API_VERSION', 'v25.0')}"
+# Unified Login (system-user token) uses graph.facebook.com; Instagram Login uses graph.instagram.com.
+API = f"https://{os.environ.get('IG_API_HOST') or 'graph.facebook.com'}/{os.environ.get('IG_API_VERSION') or 'v25.0'}"
 START, END = dt.time(20, 0), dt.time(21, 0)
 GRACE_MIN = 30  # a late scheduled run may still post an approval that landed before 9 PM
 
@@ -86,7 +88,9 @@ def main():
         raise SystemExit("The caption has more than 5 hashtags; Instagram allows 5.")
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
     repo = os.environ["GITHUB_REPOSITORY"]
-    user = os.environ.get("IG_USER_ID") or api("GET", "me", fields="user_id,username")["user_id"]
+    user = os.environ.get("IG_USER_ID")
+    if not user:
+        raise SystemExit("Add the IG_USER_ID secret (the Instagram account ID); run the 'Check Instagram token' workflow to find it.")
 
     children = []
     for f in slides:
