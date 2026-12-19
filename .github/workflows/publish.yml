@@ -1,0 +1,71 @@
+name: Publish to Instagram
+
+# 8:00-9:00 PM IST = 14:30-15:30 UTC. GitHub may start scheduled runs a few
+# minutes late; a merge also triggers this workflow straight away.
+on:
+  schedule:
+    - cron: "25,40,55 14 * * *"
+    - cron: "10,25,40 15 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "posts/*/slides/**"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Post date to publish now, ignoring the time window (YYYY-MM-DD)"
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Use the newest main
+        run: git pull --ff-only origin main
+
+      - name: Check the stop switch
+        id: stop
+        run: |
+          if [ -f PAUSED ]; then echo "paused=true" >> "$GITHUB_OUTPUT"; echo "Posting is paused (PAUSED file exists)."; fi
+
+      - name: Publish
+        if: steps.stop.outputs.paused != 'true'
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          FORCE_DATE: ${{ github.event.inputs.date }}
+          FORCE_POST: ${{ github.event_name == 'workflow_dispatch' }}
+        run: python scripts/publish.py
+
+      - name: Save the post record
+        if: steps.stop.outputs.paused != 'true'
+        run: |
+          git config user.name "duniya-daily-bot"
+          git config user.email "duniya-daily-bot@users.noreply.github.com"
+          git add posts/*/published.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Published $(date -u +%F)"
+            git pull --rebase origin main && git push origin main
+          fi
+
+      - name: Open an issue if posting failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Duniya Daily: posting failed ($(TZ=Asia/Kolkata date +%F))" \
+            --body "The publish workflow failed. Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
