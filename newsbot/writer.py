@@ -89,7 +89,11 @@ def call_ai(prompt):
 
 
 def numbers(text):
-    return {n.replace(",", "").rstrip(".") for n in NUM.findall(text)}
+    out = set()
+    for n in NUM.findall(text):
+        n = n.replace(",", "").rstrip(".")
+        out.update({n, n.split(".")[0]})  # "3,657.20" in the article also allows "3657"
+    return out
 
 
 def check(out, source):
