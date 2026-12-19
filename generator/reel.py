@@ -1,24 +1,17 @@
-"""Make a 30-second vertical Reel from a day's carousel slides.
-
-Usage: python generator/reel.py posts/2026-12-20 [--stories 4] [--no-music]
-
-Reads   posts/<date>/slides/01.jpg (cover) ... and posts/<date>/post.json
-Writes  posts/<date>/reel/reel.mp4, reel/cover.jpg and reel/caption.txt
-Keeps   state/reel.json: the next transition to use and the music already published
+"""Make a 30-second vertical Reel from a carousel's cover and first story slides.
 
 Each slide (1080x1350) sits on a navy 1080x1920 frame, so nothing important falls under
-Instagram's Reel buttons. Slides change with the next effects from TRANSITIONS, and the
-next Reel carries on from there. Music: an instrumental CC0 / CC BY track from Openverse,
+Instagram's Reel buttons. Slides change with effects from TRANSITIONS, starting at a
+different place each day so all of them come round. Music: an instrumental CC0 / CC BY track from Openverse,
 credited in the caption; if that fails, a file from assets/music/, else silence.
 """
-import argparse, json, os, random, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
+import datetime as dt, json, os, random, re, shutil, subprocess, tempfile, urllib.parse, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 1080, 1920
 NAVY, AMBER, WHITE = (14, 26, 51), (245, 165, 36), (255, 255, 255)
 HANDLE = "@theduniyadaily"
-STATE = os.path.join(ROOT, "state", "reel.json")
 UA = {"User-Agent": "DuniyaDailyReel/1.0 (+https://github.com/Ritesh30588/duniya-daily)"}
 
 # FFmpeg xfade effects, used in turn across Reels. Remove a name to stop using it.
@@ -30,19 +23,6 @@ TRANSITIONS = [
     "diagtr", "diagbl", "diagbr", "hlslice", "hrslice", "vuslice", "vdslice", "hblur",
     "fadegrays", "wipetl", "wipetr", "wipebl", "wipebr",
 ]
-
-
-def load_state():
-    try:
-        return json.load(open(STATE, encoding="utf-8"))
-    except FileNotFoundError:
-        return {"next_transition": 0, "music_used": []}
-
-
-def save_state(st):
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    with open(STATE, "w", encoding="utf-8") as fh:
-        json.dump(st, fh, indent=1)
 
 
 def ffmpeg_has(effect):
@@ -68,7 +48,7 @@ def font(size, bold=True):
     return ImageFont.load_default()
 
 
-def frame(slide_path, top, out):
+def frame(slide_path, top, out):  # noqa: D401
     im = Image.new("RGB", (W, H), NAVY)
     s = Image.open(slide_path).convert("RGB").resize((1080, 1350), Image.LANCZOS)
     y = (H - 1350) // 2
@@ -103,7 +83,8 @@ def openverse_track(used, tmp):
         random.shuffle(results)
         for t in results:
             dur = (t.get("duration") or 0) / 1000
-            if t["id"] in used or not t.get("url") or dur and dur < 35:
+            if any(x in used for x in (t["id"], t.get("foreign_landing_url"), t.get("url"))) \
+                    or not t.get("url") or dur and dur < 35:
                 continue
             title = (t.get("title") or "").lower()
             if re.search(r"vocal|voice|speech|sing|podcast|sermon|lyrics", title):
@@ -136,97 +117,69 @@ def local_track():
     return os.path.join(d, f), "", None
 
 
-def build(folder, stories=4, music=True, seconds=30.0, tdur=0.8):
-    post = json.load(open(os.path.join(folder, "post.json"), encoding="utf-8"))
-    slides_dir = os.path.join(folder, "slides")
-    slides = sorted(f for f in os.listdir(slides_dir) if f.endswith(".jpg"))
-    picks = [slides[0]] + slides[1:1 + stories]
-    out_dir = os.path.join(folder, "reel")
+def build(slides, headlines, total_stories, tags, out_dir, music=True, used_music=(), seconds=30.0, tdur=0.8):
+    """slides: cover + story slide images. Returns (video path, cover path, caption)."""
     os.makedirs(out_dir, exist_ok=True)
-    state = load_state()
-    n = len(picks)
+    n = len(slides)
     per = (seconds + tdur * (n - 1)) / n  # each slide's time, so the Reel is exactly `seconds` long
-
     tmp = tempfile.mkdtemp()
     try:
         frames = []
-        for i, s in enumerate(picks):
-            top = "TODAY'S TOP STORIES" if i == 0 else f"STORY {i} OF {len(picks) - 1}"
+        for i, s in enumerate(slides):
+            top = "TODAY'S TOP STORIES" if i == 0 else f"STORY {i} OF {n - 1}"
             p = os.path.join(tmp, f"f{i}.jpg")
-            frame(os.path.join(slides_dir, s), top, p)
+            frame(s, top, p)
             frames.append(p)
-        shutil.copy(frames[0], os.path.join(out_dir, "cover.jpg"))
+        cover = os.path.join(out_dir, "cover.jpg")
+        shutil.copy(frames[0], cover)
 
-        # Pick the next transitions this FFmpeg supports.
-        effects, idx, tried = [], state.get("next_transition", 0), 0
-        while len(effects) < len(frames) - 1 and tried < len(TRANSITIONS):
+        # Next effects in turn: the day of the year picks where to start, so all 41 come round.
+        idx = (dt.date.today().timetuple().tm_yday * (n - 1)) % len(TRANSITIONS)
+        effects, tried = [], 0
+        while len(effects) < n - 1 and tried < len(TRANSITIONS):
             e = TRANSITIONS[idx % len(TRANSITIONS)]
             idx += 1; tried += 1
             if ffmpeg_has(e):
                 effects.append(e)
-        while len(effects) < len(frames) - 1:
-            effects.append("fade")
-        total = seconds
+        effects += ["fade"] * (n - 1 - len(effects))
 
-        track = None
-        if music:
-            track = openverse_track(set(state.get("music_used", [])), tmp) or local_track()
-
+        track = (openverse_track(set(used_music), tmp) or local_track()) if music else None
         cmd = ["ffmpeg", "-y", "-v", "error"]
         for f in frames:
             cmd += ["-loop", "1", "-t", f"{per}", "-framerate", "30", "-i", f]
         if track:
             cmd += ["-ss", "5", "-i", track[0]]
         else:
-            cmd += ["-f", "lavfi", "-t", f"{total}", "-i", "anullsrc=r=44100:cl=stereo"]
-        fc, prev = [], "[0:v]"
-        for i in range(len(frames)):
+            cmd += ["-f", "lavfi", "-t", f"{seconds}", "-i", "anullsrc=r=44100:cl=stereo"]
+        fc = []
+        for i in range(n):
             # Slow zoom so the still slides feel alive.
             fc.append(f"[{i}:v]scale={W}:{H},zoompan=z='min(zoom+0.0004,1.04)':d={int(per * 30)}:"
                       f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={W}x{H}:fps=30,setsar=1,format=yuv420p[v{i}]")
         prev = "[v0]"
         for i, e in enumerate(effects, start=1):
-            off = per * i - tdur * i
-            fc.append(f"{prev}[v{i}]xfade=transition={e}:duration={tdur}:offset={off:.2f}[x{i}]")
+            fc.append(f"{prev}[v{i}]xfade=transition={e}:duration={tdur}:offset={per * i - tdur * i:.2f}[x{i}]")
             prev = f"[x{i}]"
-        a = len(frames)
-        fc.append(f"[{a}:a]atrim=0:{total:.2f},asetpts=N/SR/TB,loudnorm=I=-16:TP=-1.5:LRA=11,"
-                  f"afade=t=in:d=1,afade=t=out:st={total - 2:.2f}:d=2[aout]")
+        fc.append(f"[{n}:a]atrim=0:{seconds:.2f},asetpts=N/SR/TB,loudnorm=I=-16:TP=-1.5:LRA=11,"
+                  f"afade=t=in:d=1,afade=t=out:st={seconds - 2:.2f}:d=2[aout]")
+        video = os.path.join(out_dir, "reel.mp4")
         cmd += ["-filter_complex", ";".join(fc), "-map", prev, "-map", "[aout]",
                 "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-pix_fmt", "yuv420p",
                 "-profile:v", "high", "-r", "30", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
-                "-movflags", "+faststart", "-t", f"{total:.2f}", os.path.join(out_dir, "reel.mp4")]
+                "-movflags", "+faststart", "-t", f"{seconds:.2f}", video]
         subprocess.run(cmd, check=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    # Caption: hook + the chosen stories + credit + hashtags (max 5).
-    lines = [f"Today's top {stories} stories in 30 seconds 🌍⚡", ""]
+    lines = [f"Today's top {n - 1} stories in 30 seconds 🌍⚡", ""]
     nums = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"]
-    for n, st in enumerate(post["stories"][:stories]):
-        headline = st["headline"].replace("[", "").replace("]", "")
-        lines.append(f"{nums[n]} {headline}")
-    lines += ["", f"All {len(post['stories'])} stories are in today's carousel on our profile.",
+    for i, h in enumerate(headlines[:n - 1]):
+        lines.append(f"{nums[i]} {h}")
+    lines += ["", f"All {total_stories} stories are in today's carousel on our profile.",
               f"➕ Follow {HANDLE} for the day's top tech, AI, India and markets news every evening at 8 PM.",
-              "Photos: Pexels (free licence). Made with AI assistance and checked by a human."]
+              "Photos: free licence (Pixabay / Openverse). Made with AI assistance."]
     if track and track[1]:
         lines += ["", track[1]]
-    tags = [t for t in re.findall(r"#\w+", post.get("caption", "")) if t != "#DuniyaDaily"][:4]
-    lines += ["", " ".join(tags + ["#DuniyaDaily"])]
-    with open(os.path.join(out_dir, "caption.txt"), "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines).strip() + "\n")
-
-    state["next_transition"] = idx % len(TRANSITIONS)
-    if track and track[2]:
-        state["music_used"] = (state.get("music_used", []) + [track[2]])[-500:]
-    save_state(state)
-    print(f"Reel: {out_dir}/reel.mp4 ({total:.1f}s, {', '.join(effects)})")
-
-
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("folder")
-    ap.add_argument("--stories", type=int, default=int(os.environ.get("REEL_STORY_COUNT", 4)))
-    ap.add_argument("--no-music", action="store_true")
-    a = ap.parse_args()
-    build(a.folder, a.stories, music=not a.no_music)
+    lines += ["", " ".join([t for t in tags if t != "#DuniyaDaily"][:4] + ["#DuniyaDaily"])]
+    print(f"Reel: {video} ({seconds:.0f}s, {', '.join(effects)})")
+    return video, cover, "\n".join(lines).strip()

@@ -1,19 +1,16 @@
-"""Build the 8 PM carousel without Claude: news feeds + free AI (Groq) + Pexels photos.
-
-Usage: python -m newsbot.carousel [--date YYYY-MM-DD] [--fixture file.json] [--approval pr|auto]
+"""Build the 8 PM carousel: news feeds + free AI (Groq) + free-licence photos. No Claude needed.
 
 Picks 9 stories from the last 24 hours: 2 tech, 2 AI, 2 India, 2 global markets and 1 world
 (a category short of news is filled from the best of the rest). Stories carried by 2 or more
 outlets rank first; a story from one outlet is used only when there aren't enough.
-Writes posts/<date>/post.json and img/<key>.jpg, then renders slides/ with generator/render.py.
+Works in a temporary folder: post.json, img/<key>.jpg and slides/ (rendered by generator/render.py).
 """
-import argparse, datetime as dt, json, os, re, subprocess, sys
+import json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from newsbot import news, writer, photos  # noqa: E402
 
-IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 QUOTA = [("tech", 2), ("ai", 2), ("india", 2), ("markets", 2), ("world", 1)]
 TAG = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS", "world": "WORLD"}
 DAY_TAGS = {"tech": "#TechNews", "ai": "#AINews", "india": "#IndiaNews", "markets": "#StockMarket", "world": "#WorldNews"}
@@ -47,7 +44,7 @@ def choose(pool):
 
 
 def placeholder(dest, label):
-    """A navy picture with a globe, when there is no Pexels key or no photo was found."""
+    """A navy picture with a globe, when no photo was found."""
     from PIL import Image, ImageDraw
     im = Image.new("RGB", (1600, 1000), (14, 26, 51)); d = ImageDraw.Draw(im)
     for r in range(80, 900, 70):
@@ -68,16 +65,17 @@ def key_for(story, used):
     return k
 
 
-def build(date, items=None, approval="pr"):
-    folder = os.path.join(ROOT, "posts", date)
+def build(folder, date, items=None, posted=None):
+    """Returns (slide paths, caption, stories)."""
     img_dir = os.path.join(folder, "img")
     os.makedirs(img_dir, exist_ok=True)
-    pool = news.rank(None, max_age_hours=os.environ.get("CAROUSEL_MAX_AGE_HOURS", 24), items=items,
-                     include_history=False)
+    # Only the last 3 days' carousels count as "used": the day's image posts may be in the top 9.
+    carousels = [m for m in posted or [] if m.get("media_type") == "CAROUSEL_ALBUM"]
+    pool = news.rank(None, max_age_hours=os.environ.get("CAROUSEL_MAX_AGE_HOURS", 24), items=items, posted=carousels)
     picked = choose(pool)
     if len(picked) < 8:
-        raise SystemExit(f"Only {len(picked)} usable stories; not making a half-empty carousel.")
-    stories, photos_map, keys = [], {}, set()
+        raise SystemExit(f"Only {len(picked)} usable stories; no carousel today.")
+    stories, photos_map, keys, credits = [], {}, set(), []
     for st in picked:
         print(f"[story] {st['category']:7} cov={st.get('coverage', 0)} {st['outlet']}: {st['title'][:80]}")
         text = writer.write(st)
@@ -85,7 +83,9 @@ def build(date, items=None, approval="pr"):
         got = photos.find(text["photo_query"], os.path.join(img_dir, f"{key}.jpg"),
                           writer.CATEGORY_PHOTO.get(st["category"], "city skyline"))
         if got:
-            photos_map[key] = got[2] if len(got) > 2 else "https://www.pexels.com/"
+            photos_map[key] = got[2]
+            if got[1]:
+                credits.append(got[1].replace("Photo: ", ""))
         else:
             placeholder(os.path.join(img_dir, f"{key}.jpg"), st["category"])
             photos_map[key] = "generated"
@@ -107,13 +107,12 @@ def build(date, items=None, approval="pr"):
     for n, s in enumerate(stories):
         lines.append(f"{NUMS[n]} {s['headline'].replace('[', '').replace(']', '')}.")
     outlets = list(dict.fromkeys(o.strip() for s in stories for o in s["sources"].split(",")))
-    checked = "checked by a human" if approval == "pr" else "published automatically"
     lines += ["", "💬 Which story surprised you most? Tell us in the comments.",
               "🔖 Save this so you're up to date, and share it with a friend who never reads the news.",
               "➕ Follow @theduniyadaily for the day's top tech, AI, India and markets news every evening at 8 PM.", "",
               f"Sources: {', '.join(outlets[:8])}{' and others' if len(outlets) > 8 else ''} (named on each slide).",
-              ("Photos: Pexels (free licence). " if any(v != "generated" for v in photos_map.values()) else "")
-              + f"Made with AI assistance and {checked}.", "",
+              ("Photos: free licence (Pixabay / Openverse). " if any(v != "generated" for v in photos_map.values()) else "")
+              + "Made with AI assistance.", ""] + ([f"Photo credits: {'; '.join(credits)}.", ""] if credits else []) + [
               " ".join(tags + ["#DuniyaDaily"])]
     post = {"date": date, "built_by": "github-actions", "photos": photos_map,
             "cover": {"background": lead["key"], "circles": [s["key"] for s in stories[1:7]]},
@@ -122,7 +121,9 @@ def build(date, items=None, approval="pr"):
     path = os.path.join(folder, "post.json")
     json.dump(post, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     render(folder, post)
-    print(f"Carousel ready: {folder}")
+    slides = sorted(os.path.join(folder, "slides", f) for f in os.listdir(os.path.join(folder, "slides")))
+    print(f"Carousel ready: {len(slides)} slides")
+    return slides, post["caption"], post["stories"]
 
 
 def render(folder, post):
@@ -143,17 +144,3 @@ def render(folder, post):
             st["headline"] = writer.shorten_words(st["headline"].rstrip("…"), len(st["headline"].split()) - 2)
         json.dump(post, open(os.path.join(folder, "post.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     raise SystemExit("Could not fit the slides.")
-
-
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default=dt.datetime.now(IST).date().isoformat())
-    ap.add_argument("--fixture")
-    ap.add_argument("--approval", choices=["pr", "auto"], default=os.environ.get("CAROUSEL_APPROVAL") or "pr")
-    a = ap.parse_args()
-    items = None
-    if a.fixture:
-        items = json.load(open(a.fixture, encoding="utf-8"))
-        for it in items:
-            it["date"] = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=it.pop("hours_ago", 1))
-    build(a.date, items, a.approval)

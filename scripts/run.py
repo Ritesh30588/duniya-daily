@@ -1,0 +1,221 @@
+"""Make one post and publish it straight to Instagram. Nothing is saved anywhere.
+
+  python scripts/run.py post --slot 0800    # image post (slots 0800, 1100, 1400, 1700)
+  python scripts/run.py carousel            # the 8 PM carousel (9 stories)
+  python scripts/run.py reel                # 30-second Reel from today's carousel on Instagram
+  python scripts/run.py stories             # yesterday's posts as Stories
+  add --dry-run to make the files without posting, --out DIR to keep them there
+
+Each run works in a temporary folder. To publish, the images get a temporary public link
+(newsbot/hosting.py) that is deleted right after. "Already posted" and "yesterday's posts"
+are read from the Instagram account itself, so no history is kept.
+Posting needs PUBLISH_ENABLED=true; otherwise every run is a dry run.
+"""
+import argparse, datetime as dt, os, re, shutil, sys, tempfile, time, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "generator"))
+from newsbot import news, writer, photos, single, carousel, ig  # noqa: E402
+
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+HANDLE = "@theduniyadaily"
+SLOTS = {"0800": "markets", "1100": "tech", "1400": "ai", "1700": "india"}   # preferred news per slot
+AT = {"0800": "08:00", "1100": "11:00", "1400": "14:00", "1700": "17:00",
+      "carousel": "20:00", "reel": "21:30", "stories": "10:00"}
+LABEL = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS", "world": "WORLD"}
+LATE_LIMIT = 90 * 60
+
+
+def now():
+    return dt.datetime.now(IST)
+
+
+def wait_for(hhmm, waiting):
+    """Sleep until the slot time today; return False if we are more than 90 minutes late."""
+    if not waiting:
+        return True
+    h, m = map(int, hhmm.split(":"))
+    target = now().replace(hour=h, minute=m, second=0, microsecond=0)
+    delta = (target - now()).total_seconds()
+    if delta > 0:
+        print(f"Waiting {int(delta)}s for {hhmm} IST")
+        time.sleep(delta)
+    elif -delta > LATE_LIMIT:
+        print(f"More than 90 minutes late for {hhmm}; skipping this slot.")
+        return False
+    return True
+
+
+def posted_recent(days=3):
+    if not ig.enabled():
+        print("[ig] no token: can't check what's already posted")
+        return []
+    return ig.recent(days)
+
+
+def fit(text, limit=2200):
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(". "), cut.rfind(".\n"))
+    return cut[:end + 1] if end > limit * 0.6 else cut[:limit - 1] + "…"
+
+
+def publish(kind, files, do, *args):
+    """Host the images for a few minutes, publish, delete the hosted copies."""
+    if not do:
+        print(f"Dry run: {kind} not posted.")
+        return
+    from newsbot.hosting import TempHost
+    with TempHost([f for f in files if f.endswith(".jpg")]) as host:
+        if kind == "image":
+            ig.image(host.url(files[0]), *args)
+        elif kind == "carousel":
+            ig.carousel([host.url(f) for f in files], *args)
+        elif kind == "reel":
+            ig.reel(args[0], host.url(files[0]), args[1])
+        elif kind == "stories":
+            for f in files:
+                try:
+                    ig.story(host.url(f))
+                except SystemExit as e:
+                    print(f"Story {os.path.basename(f)} failed: {e}")
+
+
+def make_post(slot, work, do, waiting):
+    posted = posted_recent()
+    story = news.pick(SLOTS[slot], posted=posted)
+    if not story:
+        print("Not enough fresh news; skipping this slot."); return
+    print(f"[pick] {story['category']} | {story['outlet']} | {story['title']}")
+    text = writer.write(story)
+    got = photos.find(text["photo_query"], os.path.join(work, "photo.jpg"), writer.CATEGORY_PHOTO.get(story["category"]))
+    today = now().date()
+    done_today = sum(1 for m in posted if m.get("media_type") == "IMAGE" and m["time"].astimezone(IST).date() == today)
+    theme = "light" if done_today % 2 == 0 else "dark"
+    body, sub = text["body"].strip(), text["sub"].strip()
+    card = {"kicker": text["kicker"], "tag": LABEL.get(story["category"], "NEWS"), "headline": text["headline"],
+            "sub": sub, "source": story["outlet"], "read_more": len(body) > len(sub) + 120}
+    out = os.path.join(work, "post.jpg")
+    single.draw(card, got[0] if got else None, out, theme)
+    headline = text["headline"].replace("[", "").replace("]", "")
+    tags = [t for t in re.findall(r"#\w+", text["tags"]) if t.lower() != "#duniyadaily"][:4] + ["#DuniyaDaily"]
+    caption = fit("\n\n".join(p for p in [
+        f"{headline} 📰", body,
+        f"Source: {story['outlet']}. Original story: {story['url']}",
+        (got[1] + ". " if got and got[1] else "") + ("Written with AI assistance from the source article." if text["ai"]
+                                         else "Text from the outlet's summary."),
+        f"➕ Follow {HANDLE} for tech, AI, India and markets news all day, and the day's top 9 stories every evening at 8 PM.",
+        " ".join(tags)] if p))
+    open(os.path.join(work, "caption.txt"), "w", encoding="utf-8").write(caption + "\n")
+    if wait_for(AT[slot], waiting):
+        publish("image", [out], do, caption)
+
+
+def make_carousel(work, do, waiting):
+    posted = posted_recent()
+    if any(m.get("media_type") == "CAROUSEL_ALBUM" and m["time"].astimezone(IST).date() == now().date() for m in posted):
+        print("Today's carousel is already posted."); return
+    slides, caption, _ = carousel.build(work, now().date().isoformat(), posted=posted)
+    if wait_for(AT["carousel"], waiting):
+        publish("carousel", slides, do, caption)
+
+
+def todays_carousel(posted, day):
+    for m in posted:
+        if m.get("media_type") == "CAROUSEL_ALBUM" and m["time"].astimezone(IST).date() == day:
+            return m
+    return None
+
+
+def download(url, dest):
+    with urllib.request.urlopen(url, timeout=60) as r:
+        open(dest, "wb").write(r.read())
+    return dest
+
+
+def make_reel(work, do, waiting, music=True):
+    import reel
+    posted = posted_recent(30)
+    if any(m.get("media_product_type") == "REELS" and m["time"].astimezone(IST).date() == now().date() for m in posted):
+        print("Today's Reel is already posted."); return
+    car = todays_carousel(posted, now().date())
+    if not car:
+        print("Today's carousel isn't on Instagram, so there is no Reel today."); return
+    kids = [c["media_url"] for c in car.get("children", {}).get("data", []) if c.get("media_type") == "IMAGE"]
+    n = int(os.environ.get("REEL_STORY_COUNT") or 4)
+    slides = [download(u, os.path.join(work, f"slide{i:02d}.jpg")) for i, u in enumerate(kids[:n + 1])]
+    lines = (car.get("caption") or "").splitlines()
+    heads = [re.sub(r"^\S+\s", "", l).strip() for l in lines if re.match(r"^\d\ufe0f\u20e3", l)]
+    tags = re.findall(r"#\w+", car.get("caption") or "")
+    used = {u for m in posted if m.get("media_product_type") == "REELS"
+            for u in re.findall(r"https?://\S+", m.get("caption") or "")}
+    video, cover, caption = reel.build(slides, heads, len(kids) - 1, tags, work, music=music, used_music=used)
+    if wait_for(AT["reel"], waiting):
+        publish("reel", [cover], do, video, caption)
+
+
+def make_stories(work, do, waiting):
+    import stories
+    if not ig.enabled():
+        print("Stories need the Instagram token to find yesterday's posts."); return
+    posted = posted_recent(2)
+    y = now().date() - dt.timedelta(days=1)
+    srcs = []
+    for m in sorted(posted, key=lambda m: m["time"]):
+        if m["time"].astimezone(IST).date() != y:
+            continue
+        if m.get("media_type") == "IMAGE":
+            srcs.append((m["media_url"], "YESTERDAY'S NEWS"))
+        elif m.get("media_type") == "CAROUSEL_ALBUM":
+            first = (m.get("children", {}).get("data") or [{}])[0].get("media_url") or m.get("media_url")
+            if first:
+                srcs.append((first, "YESTERDAY'S TOP 9 STORIES"))
+    if not srcs:
+        print("Nothing was posted yesterday; no Stories."); return
+    files = []
+    for i, (url, top) in enumerate(srcs, 1):
+        src = download(url, os.path.join(work, f"src{i}.jpg"))
+        out = os.path.join(work, f"story{i}.jpg")
+        stories.story(src, out, top)
+        files.append(out)
+    print(f"{len(files)} Stories made")
+    if wait_for(AT["stories"], waiting):
+        publish("stories", files, do)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("kind", choices=["post", "carousel", "reel", "stories"])
+    ap.add_argument("--slot", choices=sorted(SLOTS))
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-wait", action="store_true", help="publish now instead of waiting for the slot time")
+    ap.add_argument("--no-music", action="store_true")
+    ap.add_argument("--out", help="keep the files in this folder (for review)")
+    a = ap.parse_args()
+    do = not a.dry_run and os.environ.get("PUBLISH_ENABLED", "").lower() == "true" and not os.path.exists(
+        os.path.join(ROOT, "PAUSED"))
+    for k, var in (("post", "PUBLISH_POST"), ("carousel", "PUBLISH_CAROUSEL"), ("reel", "PUBLISH_REEL"),
+                   ("stories", "PUBLISH_STORY")):
+        if a.kind == k and os.environ.get(var, "").lower() == "false":
+            print(f"{var}=false: dry run."); do = False
+    print("Publishing is ON." if do else "Dry run: nothing will be posted.")
+    work = a.out or tempfile.mkdtemp()
+    os.makedirs(work, exist_ok=True)
+    waiting = do and not a.no_wait
+    try:
+        if a.kind == "post":
+            if not a.slot:
+                m = now().hour * 60 + now().minute
+                a.slot = min(SLOTS, key=lambda s: abs(m - int(s[:2]) * 60))
+            make_post(a.slot, work, do, waiting)
+        elif a.kind == "carousel":
+            make_carousel(work, do, waiting)
+        elif a.kind == "reel":
+            make_reel(work, do, waiting, not a.no_music)
+        else:
+            make_stories(work, do, waiting)
+    finally:
+        if not a.out:
+            shutil.rmtree(work, ignore_errors=True)

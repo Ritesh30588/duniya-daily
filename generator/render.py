@@ -192,7 +192,7 @@ def cover_slide(post, img_dir, out):
     c.set_source_rgb(*NAVY); c.move_to((W - c.text_extents(t1)[4]) / 2, y0 + 96); c.show_text(t1)
     t2 = "IN THE WORLD"
     c.set_source_rgb(*ORANGE); c.move_to((W - c.text_extents(t2)[4]) / 2, y0 + 96 + 88 * f); c.show_text(t2)
-    font(c, 22, False, "Inter"); t = "AI-assisted \u00b7 human-reviewed \u00b7 Photos: Pexels"
+    font(c, 22, False, "Inter"); t = "AI-assisted \u00b7 free-licence photos"
     c.set_source_rgb(*GREY); c.move_to((W - c.text_extents(t)[4]) / 2, H - 92); c.show_text(t)
     font(c, 24); c.set_source_rgb(*NAVY); c.move_to(50, H - 40); c.show_text(HANDLE)
     sw = "SWIPE \u00bb"; c.set_source_rgb(*ORANGE); c.move_to(W - 50 - c.text_extents(sw)[4], H - 40); c.show_text(sw)
@@ -208,7 +208,7 @@ def close_slide(post, out):
     y = plain(c, f"Follow {HANDLE} for the top stories in tech, AI, India and markets, every evening at {POST_TIME}.",
               900, 38, W - 160, (0.85, 0.88, 0.94))
     plain(c, post.get("question", "Which story surprised you most? Comment below."), y + 30, 38, W - 160, WHITE, bold=True)
-    font(c, 24, False, "Inter"); t = "Photos: Pexels \u00b7 AI-assisted, human-reviewed"
+    font(c, 24, False, "Inter"); t = "Free-licence photos \u00b7 AI-assisted"
     c.set_source_rgb(0.6, 0.65, 0.75); c.move_to((W - c.text_extents(t)[4]) / 2, H - 50); c.show_text(t)
     save(s, out)
 

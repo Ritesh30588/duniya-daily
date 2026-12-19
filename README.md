@@ -1,377 +1,254 @@
 # Duniya Daily
 
 Runs the Instagram news account [@theduniyadaily](https://www.instagram.com/theduniyadaily/) on tech, AI,
-India and global markets news. Every day (IST):
+India and global markets news, **fully automatically**. Every day (IST):
 
-- **4 image posts** at 8:00 AM, 11:00 AM, 2:00 PM and 5:00 PM, fully automatic.
-- **The 8 PM carousel**: the day's top 9 stories on 10 slides, picked from the news feeds and written by
-  the free AI model, posted after you approve it with one tap on your phone (or with no approval, if you choose).
+- **4 image posts** at 8:00 AM, 11:00 AM, 2:00 PM and 5:00 PM.
+- **The 8 PM carousel**: the day's top 9 stories on 10 slides.
 - **A 30-second Reel** at 9:30 PM, made from that carousel, with music.
 - **Stories** at 10:00 AM: yesterday's image posts and carousel cover.
 
 That is 6 tiles a day (4 posts, the carousel and the Reel): exactly two rows of the profile grid.
-Everything runs on GitHub Actions, free APIs (Groq, Pexels, Openverse) and the official Instagram API.
-No Claude subscription, phone or server is needed.
 
-Example: [19 Dec 2026](https://www.instagram.com/p/DhIjcK2FtK-/) (`posts/2026-12-19/`).
+There is no approval step, and nothing is stored: each run makes its post, publishes it and throws the files
+away. It runs on GitHub Actions with free services (Groq for the writing, Pixabay and Openverse for photos,
+Openverse for music) and the official Instagram API. No Claude subscription, phone, server or database is needed.
 
 ## Flow
 
-### 8 PM carousel
-
 ```mermaid
 flowchart TD
-    A["GitHub Actions, 7:00 PM IST<br/>(carousel.yml)"] --> B{"Today's post already exists<br/>or PAUSED file?"}
-    B -- Yes --> X0["Do nothing"]
-    B -- No --> C["Read the news feeds, last 24 hours<br/>skip filler and the last 3 days' stories"]
-    C --> D["Pick 9: 2 tech, 2 AI, 2 India, 2 markets, 1 world<br/>stories from 2+ outlets first"]
-    D --> D2{"At least 8 stories?"}
-    D2 -- No --> X1["No post today<br/>GitHub issue opened"]
-    D2 -- Yes --> E["Free AI reads each article<br/>kicker, headline, sub, tags<br/>numbers checked against the article"]
-    E --> F["Pexels photo per story<br/>no people, no repeats"]
-    F --> G["Render cover + 9 slides<br/>shorten text until it fits"]
-    G --> AP{"CAROUSEL_APPROVAL"}
-    AP -- "auto" --> P0["Commit to main"]
-    AP -- "pr (default)" --> J["Open a pull request<br/>with the slides and caption"]
-    J --> O{"You merge the PR?"}
-    O -- "Before 8 PM" --> P["Publish at 8:00 PM"]
-    O -- "8 to 9 PM" --> Q["Publish within about 15 min"]
-    O -- "Not by 9 PM" --> X["Skip the day"]
-    P0 --> P
-    P --> S{"PAUSED file in the repo?"}
-    Q --> S
-    S -- Yes --> X2["Post nothing"]
-    S -- No --> T["Instagram API: one container per slide,<br/>then the carousel, then publish"]
-    T -- Success --> U["Save published.json<br/>link and time, on main"]
-    T -- Failure --> V["Open a GitHub issue<br/>with the run log"]
-```
+    A["GitHub Actions schedule (daily.yml)<br/>8, 11, 2, 5 posts · 8 PM carousel · 9:30 PM Reel · 10 AM Stories"] --> Z0["Delete any temporary media<br/>left by an earlier run"]
+    Z0 --> IG["Read the account's recent posts<br/>from Instagram"]
+    IG --> S{"Which job?"}
 
-### Image posts, Reel and Stories (automatic)
+    S -- "Image post" --> C["Read the news feeds (feeds.txt)"]
+    S -- "8 PM carousel" --> C
+    C --> D["Filter and rank<br/>no filler, nothing already posted"]
+    D --> E{"Enough fresh news?<br/>1 for a post, 8+ for the carousel"}
+    E -- No --> X["Skip this slot"]
+    E -- Yes --> W["Free AI (Groq) reads each article<br/>writes headline, summary, caption"]
+    W -- "Number not in the article" --> W2["Ask once more,<br/>else use the feed's text"]
+    W --> PH["Free photo per story<br/>Pixabay, else Openverse"]
+    W2 --> PH
+    PH --> G{"Post or carousel?"}
+    G -- Post --> I["Draw the image<br/>cream or navy tile"]
+    G -- Carousel --> K["Draw cover + 9 slides"]
 
-```mermaid
-flowchart TD
-    A["GitHub Actions schedule<br/>4 post times + 9:30 PM Reel + 10 AM Stories"] --> S{"Which job?"}
-    S -- "10 AM Stories" --> T["Yesterday's image posts from Instagram<br/>+ the carousel cover, on a navy background"]
-    S -- "9:30 PM Reel" --> R0{"Today's carousel published?"}
-    R0 -- No --> X["Skip"]
-    R0 -- Yes --> R1["Cover + first 4 story slides<br/>on a 1080x1920 frame"]
+    S -- "9:30 PM Reel" --> R0{"Today's carousel<br/>on Instagram?"}
+    R0 -- No --> X
+    R0 -- Yes --> R1["Download its cover + 4 slides"]
     M["Openverse<br/>a new CC0 / CC BY track"] --> R2
-    R1 --> R2["30-second video<br/>next 4 transitions, music credited"]
-    S -- "Image post" --> C["Read the news feeds<br/>(feeds.txt)"]
-    C --> D["Filter and rank<br/>real news only, no repeats,<br/>slot's category preferred"]
-    D --> E{"Fresh story found?"}
-    E -- No --> X
-    E -- Yes --> Q{"Groq key set?"}
-    Q -- Yes --> W["Read the full article<br/>free AI writes headline, summary, caption"]
-    W -- "Number not in the article" --> W2["Ask once more"]
-    W2 -- "Fails again" --> F
-    W -- Accepted --> PH
-    W2 -- Accepted --> PH
-    Q -- No --> F["Use the feed's title and excerpt"]
-    F --> PH["Pexels photo<br/>(PEXELS_API_KEY)"]
-    PH --> I["Draw the image<br/>cream or navy tile"]
-    T --> P{"Publishing on?<br/>PUBLISH_ENABLED, no PAUSED"}
+    R1 --> R2["30-second video<br/>transitions + music"]
+
+    S -- "10 AM Stories" --> T["Download yesterday's posts<br/>from Instagram, put each on navy"]
+
+    I --> P{"PUBLISH_ENABLED = true<br/>and no PAUSED file?"}
+    K --> P
     R2 --> P
-    I --> P
-    P -- No --> Y["Keep the files as a run artifact<br/>for 3 days"]
-    P -- Yes --> H["Host images on the media branch<br/>video uploads straight to Instagram"]
+    T --> P
+    P -- No --> Y["Dry run: nothing posted<br/>(manual dry runs keep files 1 day)"]
+    P -- Yes --> H["Images get a temporary public link<br/>(throwaway branch)"]
     H --> L["Wait for the slot time,<br/>publish on Instagram"]
-    L -- Success --> N["Save the record and history on main"]
-    L -- Failure --> Z["Open a GitHub issue"]
+    L --> DEL["Delete the temporary link<br/>and all files"]
+    L -- Failure --> ISS["Open a GitHub issue with the log"]
 ```
 
 ## Features
 
-- **4 automatic image posts a day**, each from a different slot category: 8 AM markets, 11 AM tech, 2 PM AI, 5 PM India (a much bigger story from another category can still win).
-- **News filter**: skips deals, gift guides, reviews, how-tos, questions, opinion and live blogs; ranks real news higher; never repeats a story used by a post or by the last 3 days' carousels.
+- **Fully automatic**: no approval and no manual step.
+- **Nothing stored**: no posts, images, history or database are kept. "Already posted" and "yesterday's posts" are read back from Instagram itself.
+- **News mix**: image posts prefer markets (8 AM), tech (11 AM), AI (2 PM) and India (5 PM); the carousel takes 2 tech, 2 AI, 2 India, 2 global markets and 1 world story.
+- **News filter**: skips deals, gift guides, reviews, how-tos, questions, opinion and live blogs; ranks real news higher, stories carried by several outlets first; never repeats a story from the last 3 days' posts.
 - **Free AI writing** (Groq): reads the full article and writes the headline, summary and caption. Any number that isn't in the article gets the answer rejected.
+- **A photo on every post and slide**: free-licence photos from Pixabay, or Openverse when there's no Pixabay key, avoiding photos of people.
 - **Longer story in the caption**: the image shows the short version and says "Read more in the caption" when there is more.
-- **Checkerboard grid**: image posts alternate cream and navy; the carousel cover is light and the Reel cover navy.
-- **Reel every night**: 30 seconds, 41 transitions used in turn, different free music each time with the artist credited.
+- **Checkerboard grid**: image posts alternate cream and navy; the carousel cover is light, the Reel cover navy.
+- **Reel every night**: 30 seconds, 41 transitions in turn, different free music each time with the artist credited.
 - **Morning Stories**: yesterday's posts, styled like posts shared to a Story.
-- **One carousel a day**: a cover plus 9 story slides (10 is the Instagram API's limit), 1080x1350.
-- **Human approval in one tap**: merging the carousel's pull request in the GitHub app is the approval. Not merged by 9 PM means nothing is posted. Set `CAROUSEL_APPROVAL=auto` to skip it.
-- **Two outlets first**: carousel stories carried by 2 or more outlets are picked first. Sources are named on every slide and in the caption.
-- **Number check**: any number the AI writes that isn't in the article gets the text rejected. The PR lists every source link for your own check.
-- **No repeats**: stories from the last 3 days are skipped unless there is a big new development.
-- **Safe photos**: only Pexels or Pixabay, enforced in code. No news-agency photos, no photos of public figures.
-- **Preview before posting**: the PR gets a comment with every slide and the exact caption.
-- **Caption that drives engagement**: a hook, a numbered summary, a comment question, a save-and-share line, a follow line, and exactly 5 hashtags.
-- **Archive**: every day's post, photos, slides, caption and Instagram link stay in `posts/<date>/`.
-- **Stop switch**: an empty `PAUSED` file in the repository stops all posting.
-- **Failure alerts**: a failed publish opens a GitHub issue with the log.
+- **Safety switches**: nothing posts until `PUBLISH_ENABLED=true`; a `PAUSED` file stops everything; each kind can be turned off.
+- **Failure alerts**: a failed run opens a GitHub issue with the log.
 
 ## Schedule (IST)
 
-| Time | What happens | Where |
-| --- | --- | --- |
-| 8:00 AM | Image post (prefers markets news) | `.github/workflows/auto.yml` |
-| 10:00 AM | Yesterday's image posts + carousel cover as Stories | same |
-| 11:00 AM | Image post (prefers tech) | same |
-| 2:00 PM | Image post (prefers AI) | same |
-| 5:00 PM | Image post (prefers India) | same |
-| ~7:05 PM | 9 stories picked, written by the free AI, photos found, 10 slides rendered; a PR opens with the preview | `.github/workflows/carousel.yml` |
-| ~7:05 PM | GitHub notifies you of the new PR | GitHub app |
-| Before 8:00 PM | **You merge the PR = approval** | GitHub app on your phone |
-| 8:00 PM | Posted to Instagram | `.github/workflows/publish.yml` |
-| 8:00-9:00 PM | A later merge is posted within about 15 minutes | same |
-| 9:00 PM | Not merged = nothing is posted that day | same |
-| 9:30 PM | Reel from today's carousel (only if it was posted) | `.github/workflows/auto.yml` |
-
-GitHub may start a scheduled run late; each run starts a few minutes early and waits for its slot. A run
-more than 90 minutes late is skipped, not posted later. A post slot is also skipped when there is no fresh news.
-
-To ask for a change instead of approving, comment on the PR (for example "remove story 4").
-
-## The carousel
-
-| Slide | What it shows |
+| Time | What is published |
 | --- | --- |
-| 01, cover | Brand bar, the biggest story's photo as background, 6 other stories in round photo circles, date and "WHAT'S HAPPENING IN THE WORLD" |
-| 02-10, stories | Brand bar, orange kicker, photo with `01/09` counter and topic pill, headline with the key number or name in orange, one-line "why it matters", 4 hashtags, source line, "SWIPE »" (the handle on the last one) |
+| 8:00 AM | Image post (prefers markets news) |
+| 10:00 AM | Yesterday's image posts + carousel cover as Stories (normally 5) |
+| 11:00 AM | Image post (prefers tech) |
+| 2:00 PM | Image post (prefers AI) |
+| 5:00 PM | Image post (prefers India) |
+| 8:00 PM | Carousel: cover + 9 stories (the run starts at about 7:40 PM to prepare it) |
+| 9:30 PM | Reel from the carousel's cover and first 4 stories |
 
-Colours: navy `#0E1A33`, amber `#F5A524`, orange `#D9480F`. Fonts: Montserrat (headlines) and Inter (body).
+GitHub often starts scheduled runs a few minutes late, so each run starts early and waits for its slot. A run more
+than 90 minutes late is skipped, not posted later. A slot is also skipped if there isn't enough fresh news: 1 story
+for a post, 8 for the carousel.
 
 ## Set it up
 
-You need a GitHub repository (this one), an Instagram professional account, a Meta app, and free Groq and Pexels keys.
+### 1. Instagram token
 
-### 1. Instagram account and token
-
-1. Switch the Instagram account to a professional account (Creator or Business) and keep it public.
-2. At <https://developers.facebook.com/apps>, create an app with **Instagram API with Unified Login**
-   (or Instagram Login).
+1. The Instagram account must be a professional account (Creator or Business) and public.
+2. At <https://developers.facebook.com/apps>, create an app with **Instagram API with Unified Login**.
 3. Create a never-expiring **system-user token** with `instagram_basic` and `instagram_content_publish`.
-   With an Instagram Login token (starts with `IG`), set the repository variable `IG_API_HOST=graph.instagram.com`.
+   (An Instagram Login token starting with `IG` also works for images: set the variable
+   `IG_API_HOST=graph.instagram.com`. Reels need the Facebook-login token.)
 
-### 2. Repository secrets
+### 2. Keys
 
-Settings → Secrets and variables → Actions:
+**Settings → Secrets and variables → Actions → Secrets.** Never paste keys into chats or commit them.
 
-| Secret | What it is |
+| Secret | Where to get it |
 | --- | --- |
 | `IG_ACCESS_TOKEN` | the token from step 1 |
-| `IG_USER_ID` | the Instagram account ID (not the app ID). Run the **Check Instagram token** workflow to find it |
-| `GROQ_API_KEY` | free, from <https://console.groq.com/keys>. The AI writes the image posts' text. Without it the feed text is used |
-| `PEXELS_API_KEY` | free, from <https://www.pexels.com/api/>. Photos for the image posts. Without it a globe graphic is drawn |
-| `ANTHROPIC_API_KEY` | optional, paid: Claude writes the text instead of Groq. Leave it out to stay free |
+| `IG_USER_ID` | the Instagram account ID (not the app ID). Run **Check Instagram token** to find it |
+| `GROQ_API_KEY` | free: <https://console.groq.com/keys>. Without it the outlet's feed text is used |
+| `PIXABAY_API_KEY` | free: sign up at <https://pixabay.com>, then copy the key shown on <https://pixabay.com/api/docs/>. Without it photos come from Openverse (no key) |
+| `PEXELS_API_KEY` | optional: only if you already have one |
+| `ANTHROPIC_API_KEY` | optional and paid: Claude writes instead of Groq. Leave it out to stay free |
 
-Repository **variables** (same page, Variables tab):
+### 3. Test, then go live
 
-| Variable | What it does |
-| --- | --- |
-| `PUBLISH_ENABLED` | **Safety switch** for the automatic posts, Reel and Stories: nothing is posted until it is `true` |
-| `PUBLISH_POST`, `PUBLISH_REEL`, `PUBLISH_STORY` | set one to `false` to turn just that kind off |
-| `IG_API_HOST` | `graph.instagram.com` for Instagram Login tokens (default `graph.facebook.com`) |
-| `CAROUSEL_APPROVAL` | `pr` (default): the 8 PM carousel waits for your merge. `auto`: it posts with no approval |
-
-Also turn on **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**, so the
-carousel workflow can open its pull request.
-
-Run **Check Instagram token** once after adding or changing the token. It shows which accounts the token
-reaches and your publishing quota.
-
-### 3. The carousel builder
-
-Nothing to set up beyond the keys: `.github/workflows/carousel.yml` runs at 7:00 PM IST. If a post for the day
-already exists (on `main` or a `post/<date>` branch), it does nothing, so you can still make a carousel by hand
-or with a Claude task ([docs/DAILY_TASK.md](docs/DAILY_TASK.md) has the instructions for one) and the workflow
-won't get in the way. Don't run both at the same time of day.
-
-### 4. Test
-
-1. Actions → **Automatic posts, Reel and Stories** → Run workflow, with **dry run** ticked. Try `post`
-   with each slot, `reel` (needs today's carousel) and `stories`. The files appear under the run's
-   **Artifacts**; the log lists every story skipped and why. Dry runs save nothing.
-2. When they look right, set the variable `PUBLISH_ENABLED=true`.
-3. Actions → **Build the 8 PM carousel** → Run workflow with **dry run** ticked; the slides appear under
-   **Artifacts**. Untick dry run to open the day's pull request.
-4. Run **Build slides for approval** by hand with an existing date to check rendering.
-5. Run **Publish to Instagram** by hand with a date to post it straight away, ignoring the time window.
-   Leave a `PAUSED` file in place while testing if you don't want it to go out.
+1. **Actions → Duniya Daily → Run workflow**, with **dry run** ticked. Try `post` (each slot) and `carousel`;
+   `reel` needs a carousel posted today and `stories` needs posts from yesterday. The files appear under the run's
+   **Artifacts** for 1 day, and the log lists every story skipped and why.
+2. When they look right, add the **variable** `PUBLISH_ENABLED` = `true`
+   (**Settings → Secrets and variables → Actions → Variables**). From then on everything posts by itself.
+3. To post one right away, run the workflow with **dry run** unticked.
 
 ## How it works
 
 ### Choosing the news
 
-`newsbot/carousel.py` reads every feed in `feeds.txt` (tech, AI, India, markets and world), keeps stories under 24
-hours old, drops filler and anything in the last 3 days' carousels, and ranks the rest like the image posts do. It
-picks 2 tech, 2 AI, 2 India, 2 global markets and 1 world story, taking stories carried by 2 or more outlets first;
-a category short of news is filled from the best of the rest. The biggest story leads and becomes the cover. With
-fewer than 8 usable stories it makes no post and opens an issue.
+`newsbot/news.py` reads every feed in `feeds.txt` (tech, AI, India, markets and world), keeps stories under 18 hours
+old (24 for the carousel), and drops filler (`FILLER_TITLE`) and anything similar to a caption line of the account's
+posts from the last 3 days. The rest are ranked by how many outlets carry the story, the slot's preferred category,
+news topics (`NEWS_TOPICS`: launches, AI, results, deals, regulation, security, markets...), freshness and how much
+text the feed gives. Each run's log lists what was skipped and the top 5.
 
-Each story is written by the free AI model from the full article, with the same number check as the image posts.
-Both outlets are named on the slide when 2 carry the story. The AI can still make mistakes: the pull request lists
-every source link so you can check the numbers before merging. No opinions on parties, candidates or religions,
-and no medical, financial or legal advice are asked of the AI, but it isn't a human editor.
+The carousel (`newsbot/carousel.py`) picks 2 tech, 2 AI, 2 India, 2 global markets and 1 world story, stories from
+2 or more outlets first; a category short of news is filled from the best of the rest. The biggest story leads and
+becomes the cover. With fewer than 8 usable stories there is no carousel that day.
 
-### post.json
+### Writing
 
-One file per day describes the whole post:
-
-| Field | Rule |
-| --- | --- |
-| `key` | short id, also the photo's file name, e.g. `tanker` |
-| `kicker` | 2-5 words in orange above the photo |
-| `tag` | `WORLD`, `INDIA`, `TECH`, `AI`, `HEALTH`, `BUSINESS`, `SCIENCE`, or two joined with ` · ` |
-| `headline` | 9-14 words, Title Case, at most 2 `[bracketed]` parts shown in orange |
-| `sub` | one sentence, at most 18 words: context or why it matters for India |
-| `sources`, `source_urls` | 2 outlet names, and the pages that were read |
-| `tags` | 4 small hashtags for the slide |
-
-Post-level: `date`, `photos` (`{key: Pexels URL}`), `cover` (`background` key + 6 `circles`) and `caption`.
-
-### Slides
-
-`generator/fetch_images.py` downloads each photo and refuses any host that isn't Pexels or Pixabay.
-`generator/render.py` draws the cover and story slides with Cairo, writes `slides/01.jpg ...` and
-`caption.txt`, and stops with an error if a headline doesn't fit or there are more than 10 slides.
-
-### Image posts
-
-`scripts/auto.py post` reads `feeds.txt` (tech, AI, India and markets feeds), skips stories older than 18 hours
-and filler (`FILLER_TITLE` in `newsbot/news.py`), and skips anything already used: earlier image posts
-(`state/history.json`) and the last 3 days' carousels. The rest are ranked by how many outlets carry the story,
-the slot's preferred category, news topics (`NEWS_TOPICS`), freshness and how much text the feed gives.
-
-With `GROQ_API_KEY`, `newsbot/writer.py` reads the full article and asks the free model (`openai/gpt-oss-120b`,
+With `GROQ_API_KEY`, `newsbot/writer.py` reads the full article and asks the free model (`openai/gpt-oss-120b`;
 change it with the `GROQ_MODEL` variable) for a kicker, headline, summary, caption text, photo search words and 4
 hashtags. An answer with a number that isn't in the article is rejected and the model is asked once more; if that
-fails too, the outlet's feed text is used. Paywalled pages aren't read. Mistakes are still possible, so look at
-the posts now and then.
+fails too, the outlet's feed text is used. Paywalled pages aren't read. The AI isn't a human editor and can still get
+things wrong, so look at the posts now and then; every image post's caption links the original article.
 
-`newsbot/photos.py` finds a landscape Pexels photo without people for the AI's search words, and never reuses one of
-the last 200. `newsbot/single.py` draws the 1080x1350 image. The caption has the full story, the outlet and the
-article link (Instagram doesn't make it tappable), the photographer, a follow line and 5 hashtags; text over 2,200
-characters is cut at the end of a sentence.
+### Images
 
-### Profile grid
-
-The first image post of the day is cream, the next navy, and so on; the carousel cover is light and the Reel cover
-navy. With 6 tiles a day the 3-wide grid forms a checkerboard. A skipped slot, posting by hand, deleting or pinning
-can shift the pattern.
+`newsbot/photos.py` searches for the AI's photo words on Pixabay (Pixabay Content License: free, no credit needed),
+then on Openverse (public-domain photos first, then CC BY with the creator credited in the caption), avoiding photos
+that look like they show people. No news-agency or article photos are used. If nothing is found, a navy globe graphic
+is drawn instead. `newsbot/single.py` draws the 1080x1350 image post and `generator/render.py` the carousel. The
+first image post of the day is cream, the next navy, and so on; with 6 tiles a day the 3-wide grid forms a
+checkerboard. A skipped slot, posting by hand, deleting or pinning can shift the pattern.
 
 ### Reel
 
-`generator/reel.py` puts the carousel cover and the first 4 story slides on a 1080x1920 navy frame (so nothing sits
-under Instagram's buttons), adds a slow zoom, and joins them with the next 4 effects from `TRANSITIONS`; the next
-Reel carries on from there (`state/reel.json`), so all 41 are used over about 10 days. Music is an instrumental
-CC0 or CC BY track from [Openverse](https://openverse.org) not used before, evened out in loudness. **Keep the credit
-in the caption: CC BY requires it.** If fetching fails, a file from `assets/music/` is used, else the Reel is silent.
-Nobody listens to a track before it is posted, so automated copyright claims are still possible. The video is uploaded
-straight to Instagram (resumable upload).
+`generator/reel.py` uses today's carousel cover and first 4 slides, downloaded from Instagram, puts each on a
+1080x1920 navy frame (so nothing sits under Instagram's buttons), adds a slow zoom, and joins them with 4 of the 41
+effects in `TRANSITIONS` (the day of the year picks where to start, so all of them come round). Music is an
+instrumental CC0 or CC BY track from [Openverse](https://openverse.org), not one used in the last 30 days' Reels,
+evened out in loudness. **Keep the credit in the caption: CC BY requires it.** If fetching fails, a file from
+`assets/music/` is used, else the Reel is silent. Nobody listens to a track before it is posted, so automated
+copyright claims are still possible. The video is uploaded straight to Instagram.
 
 ### Stories
 
-At 10 AM, yesterday's image posts are downloaded from Instagram and, with the carousel cover, placed on a navy
-background with "YESTERDAY'S NEWS" above. Each Story is recorded in `stories/published.json`, so a rerun only shares
-the ones that failed. Tapping a Story doesn't open the post: Instagram only allows that for posts shared in the app.
+At 10 AM, yesterday's image posts and the carousel's cover are downloaded from Instagram, placed on a navy background
+with a line above, and shared as Stories, oldest first. Tapping a Story doesn't open the post: Instagram only allows
+that for posts shared in the app.
 
-### Hosting
+### Nothing stored
 
-Instagram downloads each image from a public link. The workflow force-pushes the run's images to the `media`
-branch (one commit, replaced every run) and passes their `raw.githubusercontent.com` links, so big files never pile
-up in `main`. Only captions, records and history are saved on `main`.
-
-### Publishing the carousel
-
-`scripts/publish.py` runs from 8:00 to 9:00 PM IST every 15 minutes, and straight after a merge. It posts
-today's folder only if it is on `main` and has no `published.json` yet. It creates one Instagram container per
-slide from its `raw.githubusercontent.com` link, waits for each to finish processing, builds the carousel with
-the caption, publishes it, and saves the link in `published.json`. It refuses a caption with more than 5
-hashtags. If anything fails, the workflow opens a GitHub issue.
+Each run works in a temporary folder that is deleted at the end. Instagram's API can only take images from a public
+link, so the images are pushed to a throwaway branch (`tmp-media-...`), published, and the branch is deleted straight
+after; the next run also deletes any branch a failed run left behind. Nothing reaches `main`, and the posts' history
+is the Instagram account itself. GitHub keeps each run's log (90 days by default), and manual dry runs keep their
+files for 1 day.
 
 ## Day to day
 
 | Task | How |
 | --- | --- |
-| Approve today's post | Merge the PR in the GitHub app |
-| Change something | Comment on the PR instead of merging |
-| Skip a day | Don't merge, or close the PR |
-| Pause all posting | Add an empty `PAUSED` file to the repo root; delete it to resume |
-| Post a date right now | Actions → **Publish to Instagram** → Run workflow, with the date |
-| Rebuild slides | Actions → **Build slides for approval** → Run workflow, with the date |
-| Change the content rules | Edit [docs/DAILY_TASK.md](docs/DAILY_TASK.md) |
-| Change the carousel time | Edit the cron lines in `carousel.yml` and `publish.yml` together |
-| Post the carousel without approval | Set the variable `CAROUSEL_APPROVAL=auto` |
-| Change the post, Reel or Story times | Edit the cron lines and the `case` list in `auto.yml` together |
-| Pause only the automatic posts | Set the variable `PUBLISH_ENABLED=false` |
-| Turn one kind off | Set `PUBLISH_POST`, `PUBLISH_REEL` or `PUBLISH_STORY` to `false` |
+| Pause everything | Add an empty `PAUSED` file to the repo root, or set `PUBLISH_ENABLED=false`; undo to resume |
+| Turn one kind off | Set the variable `PUBLISH_POST`, `PUBLISH_CAROUSEL`, `PUBLISH_REEL` or `PUBLISH_STORY` to `false` |
 | Turn fetched music off | Set the variable `MUSIC_FETCH=false` |
+| Post something now | Actions → **Duniya Daily** → Run workflow, dry run unticked |
 | Change the news sources | Edit `feeds.txt` (`<category> <RSS URL>` per line) |
-| See why a slot was skipped | Open that run's log: every skipped story and the top 5 ranked are listed |
+| Change the times | Edit the cron lines and the `case` list in `daily.yml`, and `AT` in `scripts/run.py` |
+| See why a slot was skipped | Open that run's log |
 
 ## Troubleshooting
 
 | Problem | Fix |
 | --- | --- |
-| No PR by 7:30 PM | Check the **Build the 8 PM carousel** run and any new issue. Is Actions allowed to create pull requests? |
-| Build failed on the PR | Usually a photo that won't download or a headline that's too long. Fix `post.json` and push |
-| Merged but nothing posted | Was it merged after 9 PM? Is there a `PAUSED` file? Check the **Publish to Instagram** run and any new issue |
-| `Cannot parse access token` | Token type and host don't match. `IG` tokens need `IG_API_HOST=graph.instagram.com` |
-| `Container ... failed with status ERROR` | A slide isn't a valid JPEG or its link isn't public. Rebuild the slides |
-| More than 5 hashtags | Instagram allows 5; trim the caption in `post.json` |
-| An image post slot posted nothing | Is `PUBLISH_ENABLED=true`? Check the run log for `Not enough fresh news` or a skipped late run |
-| Posts have no photo | Add the `PEXELS_API_KEY` secret |
+| Nothing is posted | Is `PUBLISH_ENABLED` exactly `true`? Is there a `PAUSED` file? Check the latest **Duniya Daily** run and any new issue |
+| `Cannot parse access token` | The token type and host don't match. `IG` tokens need `IG_API_HOST=graph.instagram.com` |
+| Photos are often off-topic | Add the `PIXABAY_API_KEY` secret; Openverse has fewer news-style photos |
 | Captions are the outlet's short excerpt | Add the `GROQ_API_KEY` secret; look for `[writer]` lines in the log |
-| No Reel at 9:30 PM | The Reel needs today's carousel to be posted. Look for `[music]` lines if it has no music |
-| Reel upload fails with an Instagram Login (`IG`) token | Resumable upload needs a Facebook-login token; use the system-user token |
-| No Stories at 10 AM | They need posts from the day before |
+| No carousel | Look for `Only N usable stories` in the 7:40 PM run's log |
+| No Reel | The Reel needs today's carousel on Instagram. Look for `[music]` lines if it has no music |
+| Reel upload fails | Reels use resumable upload, which needs the Facebook-login (system-user) token |
+| No Stories | They need posts from the day before |
+| A `tmp-media-...` branch is left | It's deleted at the start of the next run, or delete it by hand |
 
-## Run the generator locally
+## Customising
 
-Needs Python 3.10+, FFmpeg for the Reel, and the fonts in `fonts/` installed.
+| Setting (repository variable) | Default | What it does |
+| --- | --- | --- |
+| `MAX_AGE_HOURS` | `18` | How old an image post's story can be |
+| `REEL_STORY_COUNT` | `4` | Stories in the Reel (plus the cover) |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | The free model that writes |
+| `IG_API_HOST` | `graph.facebook.com` | `graph.instagram.com` for Instagram Login tokens |
+
+Brand colours, fonts and layout are in `generator/render.py` (carousel) and `newsbot/single.py` (image posts).
+
+## Run it on a computer
+
+Needs Python 3.10+, FFmpeg, and the fonts in `fonts/` installed.
 
 ```bash
 pip install cairocffi pillow
-python generator/fetch_images.py posts/2026-12-20        # carousel photos
-python generator/render.py posts/2026-12-20              # carousel slides
-python scripts/auto.py post --slot 1100                  # one image post from the live feeds
-python scripts/auto.py post --slot 0800 --fixture samples/fixture.json   # from saved test stories
-python scripts/auto.py reel --no-music                   # Reel from today's posted carousel
-python scripts/auto.py stories                           # yesterday's posts as Stories
+python scripts/run.py post --slot 1100 --dry-run --out out/post     # files in out/post, nothing posted
+python scripts/run.py carousel --dry-run --out out/carousel
+python scripts/run.py reel --dry-run --out out/reel                 # needs IG_ACCESS_TOKEN
+python scripts/run.py stories --dry-run --out out/stories           # needs IG_ACCESS_TOKEN
 ```
-
-Local runs post nothing, but they do write `state/` history; delete it afterwards.
-
-Install the fonts in `fonts/` first so Cairo can find them.
 
 ## Project layout
 
 | Path | Purpose |
 | --- | --- |
-| `.github/workflows/carousel.yml` | Builds the 8 PM carousel and opens its pull request |
-| `newsbot/carousel.py` | Picks, writes and renders the carousel's 9 stories |
-| `docs/DAILY_TASK.md` | Instructions for an optional Claude task that builds the carousel instead |
-| `posts/<date>/` | `post.json`, `img/`, `slides/`, `caption.txt`, `published.json` |
-| `generator/fetch_images.py` | Downloads the Pexels/Pixabay photos |
-| `generator/render.py` | Draws the cover and story slides, writes the caption |
-| `scripts/publish.py` | Posts the carousel through the Instagram API |
-| `.github/workflows/build-slides.yml` | Renders slides and comments the preview on each PR |
-| `.github/workflows/publish.yml` | Posts between 8 and 9 PM IST |
+| `.github/workflows/daily.yml` | The whole schedule: image posts, carousel, Reel and Stories |
 | `.github/workflows/check-token.yml` | Checks the Instagram token and account ID |
-| `.github/workflows/auto.yml` | Image posts, Reel and Stories on schedule |
-| `feeds.txt` | News feeds for the image posts |
-| `newsbot/news.py` | Feeds, filter, ranking and no-repeat history |
+| `scripts/run.py` | Makes one post and publishes it |
+| `feeds.txt` | News feeds |
+| `newsbot/news.py` | Feeds, filter and ranking |
 | `newsbot/writer.py` | Reads the article and writes the text with the free AI model |
-| `newsbot/photos.py`, `newsbot/single.py` | Pexels photo and the image post drawing |
+| `newsbot/photos.py` | Free photo search (Pixabay, Openverse) |
+| `newsbot/single.py`, `generator/render.py` | Image post and carousel drawing |
+| `newsbot/carousel.py` | Picks and writes the carousel's 9 stories |
 | `generator/reel.py`, `generator/stories.py` | Reel video and Story images |
-| `scripts/auto.py` | Builds an image post, the Reel or the Stories |
-| `scripts/publish_media.py` | Posts an image, Reel or Stories through the Instagram API |
-| `state/` | History of used stories, photos, music and the next Reel transition |
-| `brand/` | Logo script and profile picture |
-| `fonts/` | Montserrat and Inter |
+| `newsbot/ig.py` | Instagram API: read recent posts, publish |
+| `newsbot/hosting.py` | Temporary public links for images |
+| `posts/2026-12-19/` | The first carousel, from before posting went fully automatic |
 
 ## Rules the content follows
 
-- Stories reported by 2 or more outlets first; sources named on every slide.
-- Photos only from Pexels or Pixabay; no news-agency photos and no photos of public figures.
-- Neutral wording, no opinions on parties or religions, no medical, financial or legal advice.
+- Sources named on every slide and post; stories from several outlets preferred.
+- Free-licence photos only; no news-agency or article photos; CC BY photos credited.
+- Neutral wording, no opinions, no investment advice.
 - At most 5 hashtags per post (Instagram's limit).
-- AI-assisted, and human-approved unless `CAROUSEL_APPROVAL=auto`; stated in every caption.
+- AI-assisted, stated in every caption.
 
 ## Credits and licences
 
-- Photos: Pexels and Pixabay free licences; the photographer is named in each image post's caption.
+- Photos: Pixabay Content License, or CC0 / CC BY from Openverse (credited in the caption).
 - Music: CC0 or CC BY from Openverse, credited in each Reel's caption.
 - Fonts: Montserrat and Inter, SIL Open Font License (`fonts/`).

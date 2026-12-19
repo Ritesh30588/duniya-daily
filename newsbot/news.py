@@ -1,17 +1,16 @@
 """Read the feeds in feeds.txt, drop filler, rank the rest and pick a fresh story.
 
 A story is skipped if it is older than MAX_AGE_HOURS (default 18), is a deal, gift guide,
-review, how-to, question, opinion or live blog, or was already used: by an earlier image post
-(state/history.json) or by the 8 PM carousel of the last 3 days (posts/*/post.json).
+review, how-to, question, opinion or live blog, or is already in a post of the last 3 days.
+"Already used" is read from the account's own recent captions on Instagram, so no history is stored.
 Ranking: freshness, how many outlets carry the same story, the slot's preferred category,
 and topics such as launches, AI, results, deals, regulation, security and markets.
 """
-import datetime as dt, email.utils, glob, html, json, os, re, urllib.request
+import datetime as dt, email.utils, html, os, re, urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0 (DuniyaDaily news reader; +https://github.com/Ritesh30588/duniya-daily)"}
-HISTORY = os.path.join(ROOT, "state", "history.json")
 
 FILLER_TITLE = re.compile(
     r"\b(deal|deals|discount|% off|sale|coupon|gift guide|gifts? for|best \w+ (?:to buy|for)|review|hands[- ]on|"
@@ -110,30 +109,26 @@ def fetch(feeds):
     return items
 
 
-def used_titles(days=3, include_history=True):
-    titles, urls = [], set()
-    cutoff = dt.date.today() - dt.timedelta(days=days)
-    for p in glob.glob(os.path.join(ROOT, "posts", "*", "post.json")):
-        try:
-            if dt.date.fromisoformat(os.path.basename(os.path.dirname(p))) < cutoff:
-                continue
-            for st in json.load(open(p, encoding="utf-8")).get("stories", []):
-                titles.append(st.get("headline", "").replace("[", "").replace("]", ""))
-                urls.update(st.get("source_urls", []))
-        except (ValueError, OSError, json.JSONDecodeError):
-            pass
-    hist = json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) and include_history else []
-    for h in hist:
-        titles.append(h["title"]); urls.add(h["url"])
-    return titles, urls
+def used_titles(posted):
+    """Headlines already on the account: each caption line of the recent posts (from Instagram)."""
+    titles = []
+    for m in posted or []:
+        for line in (m.get("caption") or "").splitlines():
+            line = re.sub(r"^\W+", "", line).strip()
+            if len(line.split()) >= 5 and not line.startswith(("#", "Source", "Photo", "Follow")):
+                titles.append(line)
+    return titles
 
 
-def rank(prefer=None, max_age_hours=None, log=print, items=None, include_history=True):
-    """Return fresh, unused stories, best first, preferring category `prefer`."""
+def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, avoid=()):
+    """Return fresh stories not yet posted, best first, preferring category `prefer`.
+
+    posted: the account's recent posts (newsbot.ig.recent); avoid: more titles to skip.
+    """
     max_age = float(max_age_hours or os.environ.get("MAX_AGE_HOURS", 18))
     now = dt.datetime.now(dt.timezone.utc)
     items = items if items is not None else fetch(read_feeds())
-    titles, urls = used_titles(include_history=include_history)
+    titles = used_titles(posted) + list(avoid)
     pool = []
     for it in items:
         why = None
@@ -141,7 +136,8 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, include_history
             why = "old or undated"
         elif FILLER_TITLE.search(it["title"]):
             why = "filler"
-        elif it["url"] in urls or any(similar(it["title"], u) for u in titles):
+        elif it["url"] in " ".join(m.get("caption") or "" for m in posted or []) or \
+                any(similar(it["title"], u) for u in titles):
             why = "already used"
         if why:
             log(f"[skip] {why}: {it['title'][:90]}")
@@ -162,15 +158,7 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, include_history
     return pool
 
 
-def pick(prefer, max_age_hours=None, log=print, items=None):
+def pick(prefer, max_age_hours=None, log=print, items=None, posted=None):
     """Return the best fresh story, preferring category `prefer`, or None."""
-    pool = rank(prefer, max_age_hours, log, items)
+    pool = rank(prefer, max_age_hours, log, items, posted)
     return pool[0] if pool else None
-
-
-def remember(story, slot):
-    hist = json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) and include_history else []
-    hist.append({"title": story["title"], "url": story["url"], "slot": slot,
-                 "date": dt.date.today().isoformat()})
-    os.makedirs(os.path.dirname(HISTORY), exist_ok=True)
-    json.dump(hist[-400:], open(HISTORY, "w", encoding="utf-8"), indent=1, ensure_ascii=False)

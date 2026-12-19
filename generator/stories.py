@@ -1,15 +1,6 @@
-"""Turn a published carousel into Instagram Stories (1080x1920), one per slide.
-
-Usage: python generator/stories.py posts/2026-12-19 [--slides 1,2,3]
-
-Reads   posts/<date>/slides/*.jpg
-Writes  posts/<date>/stories/NN.jpg
-
-Each slide sits on a navy background with a soft shadow, like a post shared to a Story,
-with "New post every day at 8 PM" above and the handle below.
-STORY_SLIDES picks which slides to share (default: all), for example "1,2,3,4,5".
-"""
-import argparse, os
+"""Draw a Story (1080x1920) from a post image: the post on a navy background with a soft
+shadow, like a post shared to a Story, with a line above and the handle below."""
+import os
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,24 +37,3 @@ def story(slide, out, top):
     f2 = font(36, bold=False)
     d.text(((W - d.textlength(HANDLE, font=f2)) / 2, y + sh + 60), HANDLE, font=f2, fill=WHITE)
     bg.save(out, "JPEG", quality=93)
-
-
-def main(folder, picks=None):
-    slides_dir = os.path.join(folder, "slides")
-    slides = sorted(f for f in os.listdir(slides_dir) if f.endswith(".jpg"))
-    if picks:
-        slides = [s for i, s in enumerate(slides, start=1) if i in picks]
-    out_dir = os.path.join(folder, "stories")
-    os.makedirs(out_dir, exist_ok=True)
-    for i, s in enumerate(slides, start=1):
-        top = "YESTERDAY'S TOP STORIES" if i == 1 else "NEW POST EVERY DAY AT 8 PM"
-        story(os.path.join(slides_dir, s), os.path.join(out_dir, s), top)
-    print(f"{len(slides)} Stories in {out_dir}")
-
-
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("folder")
-    ap.add_argument("--slides", default=os.environ.get("STORY_SLIDES", ""))
-    a = ap.parse_args()
-    main(a.folder, {int(x) for x in a.slides.split(",") if x.strip()} or None)
