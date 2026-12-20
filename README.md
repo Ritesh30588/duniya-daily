@@ -18,7 +18,7 @@ Openverse and Wikimedia Commons for music) and the official Instagram API. No Cl
 
 ```mermaid
 flowchart TD
-    A["GitHub Actions schedule (daily.yml)<br/>8, 11, 2, 5 posts · 8 PM carousel · 9:30 PM Reel · 10 AM Stories"] --> Z0["Delete any temporary media<br/>left by an earlier run"]
+    A["GitHub Actions, every 15 minutes (daily.yml)<br/>what is due now and not yet on Instagram?<br/>8, 11, 2, 5 posts · 8 PM carousel · 9:30 PM Reel · 10 AM Stories"] --> Z0["Delete any temporary media<br/>left by an earlier run"]
     Z0 --> IG["Read the account's recent posts<br/>from Instagram"]
     IG --> S{"Which job?"}
 
@@ -81,9 +81,10 @@ flowchart TD
 | 8:00 PM | Carousel: cover + 9 stories (the run starts at about 7:40 PM to prepare it) |
 | 9:30 PM | Reel from the carousel's cover and first 4 stories |
 
-GitHub often starts scheduled runs a few minutes late, so each run starts early and waits for its slot. A run more
-than 90 minutes late is skipped, not posted later. A slot is also skipped if there isn't enough fresh news: 1 story
-for a post, 8 for the carousel.
+GitHub starts scheduled runs late, sometimes by hours, or skips them. So the workflow runs every 15 minutes and works
+out what is due from the time of day and what is already on Instagram: a run that starts up to 25 minutes early waits
+for the slot, and a missed slot is still posted up to 2 hours late (Stories 4 hours), then skipped. A slot is also
+skipped if there isn't enough fresh news: 1 story for a post, 8 for the carousel.
 
 ## Set it up
 
@@ -186,7 +187,7 @@ files for 1 day.
 | Turn fetched music off | Set the variable `MUSIC_FETCH=false` |
 | Post something now | Actions → **Duniya Daily** → Run workflow, dry run unticked |
 | Change the news sources | Edit `feeds.txt` (`<category> <RSS URL>` per line) |
-| Change the times | Edit the cron lines and the `case` list in `daily.yml`, and `AT` in `scripts/run.py` |
+| Change the times | Edit `PLAN` and `AT` in `scripts/run.py` |
 | See why a slot was skipped | Open that run's log |
 
 ## Troubleshooting

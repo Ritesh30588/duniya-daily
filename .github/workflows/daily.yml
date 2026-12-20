@@ -1,18 +1,15 @@
 
 name: Duniya Daily
 
-# Everything posts by itself; nothing is stored. Times are IST. Each run starts a few minutes early
-# (GitHub often starts scheduled runs late) and waits for its slot; a run more than 90 minutes
-# late is skipped. Nothing is posted until the repository variable PUBLISH_ENABLED is "true".
+# Everything posts by itself; nothing is stored. Times are IST. A run that starts early waits for
+# the slot; a slot is still posted up to 2 hours late (Stories 4 hours), then skipped.
+# Nothing is posted until the repository variable PUBLISH_ENABLED is "true".
 on:
   schedule:
-    - cron: "17 2 * * *"    # 8:00 AM image post
-    - cron: "17 4 * * *"    # 10:00 AM Stories (yesterday's posts)
-    - cron: "17 5 * * *"    # 11:00 AM image post
-    - cron: "17 8 * * *"    # 2:00 PM image post
-    - cron: "17 11 * * *"   # 5:00 PM image post
-    - cron: "10 14 * * *"   # 8:00 PM carousel (starts 7:40 to pick, write and draw 9 stories)
-    - cron: "47 15 * * *"   # 9:30 PM Reel
+    # GitHub often starts scheduled runs late or skips them, so this runs every 15 minutes and
+    # scripts/run.py works out what is due (and not yet on Instagram) from the time of day:
+    # 8:00, 11:00, 2:00, 5:00 image posts · 10:00 Stories · 8:00 PM carousel · 9:30 PM Reel.
+    - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
     inputs:
       kind:
@@ -48,20 +45,14 @@ jobs:
       - name: What to make
         id: job
         run: |
-          case "${{ github.event.schedule }}" in
-            "17 2 * * *")  echo "args=post --slot 0800" >> $GITHUB_OUTPUT ;;
-            "17 4 * * *")  echo "args=stories" >> $GITHUB_OUTPUT ;;
-            "17 5 * * *")  echo "args=post --slot 1100" >> $GITHUB_OUTPUT ;;
-            "17 8 * * *")  echo "args=post --slot 1400" >> $GITHUB_OUTPUT ;;
-            "17 11 * * *") echo "args=post --slot 1700" >> $GITHUB_OUTPUT ;;
-            "10 14 * * *") echo "args=carousel" >> $GITHUB_OUTPUT ;;
-            "47 15 * * *") echo "args=reel" >> $GITHUB_OUTPUT ;;
-            *)
-              a="${{ github.event.inputs.kind }}"
-              [ "$a" = "post" ] && a="post --slot ${{ github.event.inputs.slot }}"
-              if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then a="$a --dry-run --out out"; else a="$a --no-wait"; fi
-              echo "args=$a" >> $GITHUB_OUTPUT ;;
-          esac
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "args=due" >> $GITHUB_OUTPUT
+          else
+            a="${{ github.event.inputs.kind }}"
+            [ "$a" = "post" ] && a="post --slot ${{ github.event.inputs.slot }}"
+            if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then a="$a --dry-run --out out"; else a="$a --no-wait"; fi
+            echo "args=$a" >> $GITHUB_OUTPUT
+          fi
 
       - name: Delete any temporary media left by an earlier run
         run: |

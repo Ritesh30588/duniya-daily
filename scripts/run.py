@@ -187,15 +187,74 @@ def make_stories(work, do, waiting):
         publish("stories", files, do)
 
 
+# What runs when (IST), how early a run may start preparing, and how late it may still post.
+PLAN = [  # (kind, slot, time, minutes early, minutes late)
+    ("post", "0800", "08:00", 25, 120), ("stories", None, "10:00", 25, 240), ("post", "1100", "11:00", 25, 120),
+    ("post", "1400", "14:00", 25, 120), ("post", "1700", "17:00", 25, 120), ("carousel", None, "20:00", 30, 120),
+    ("reel", None, "21:30", 25, 120),
+]
+
+
+def at_today(hhmm):
+    h, m = map(int, hhmm.split(":"))
+    return now().replace(hour=h, minute=m, second=0, microsecond=0)
+
+
+def already_done(kind, hhmm, posted, stories_live):
+    t = at_today(hhmm)
+    today = [m for m in posted if m["time"].astimezone(IST).date() == t.date()]
+    if kind == "post":
+        nxt = [at_today(p[2]) for p in PLAN if p[0] == "post" and at_today(p[2]) > t]
+        end = min(nxt) if nxt else t + dt.timedelta(hours=6)
+        lo = t - dt.timedelta(minutes=30)
+        return any(m.get("media_type") == "IMAGE" and lo <= m["time"].astimezone(IST) < end - dt.timedelta(minutes=30)
+                   for m in today)
+    if kind == "carousel":
+        return any(m.get("media_type") == "CAROUSEL_ALBUM" for m in today)
+    if kind == "reel":
+        return any(m.get("media_product_type") == "REELS" for m in today)
+    if kind == "stories":
+        return stories_live
+    return False
+
+
+def due():
+    """GitHub often starts scheduled runs late or not at all, so the workflow runs every 15 minutes
+    and this decides what is due: the job whose time window we are in and that isn't on Instagram yet."""
+    posted = posted_recent(1)
+    try:
+        stories_live = bool(ig.api("GET", f"{ig.user()}/stories", fields="id,timestamp").get("data"))
+    except SystemExit:
+        stories_live = False
+    for kind, slot, hhmm, early, late in PLAN:
+        t = at_today(hhmm)
+        if t - dt.timedelta(minutes=early) <= now() <= t + dt.timedelta(minutes=late):
+            if already_done(kind, hhmm, posted, stories_live):
+                print(f"{kind} {hhmm}: already on Instagram")
+                continue
+            return kind, slot, hhmm
+    return None
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["post", "carousel", "reel", "stories"])
+    ap.add_argument("kind", choices=["due", "post", "carousel", "reel", "stories"])
     ap.add_argument("--slot", choices=sorted(SLOTS))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-wait", action="store_true", help="publish now instead of waiting for the slot time")
     ap.add_argument("--no-music", action="store_true")
     ap.add_argument("--out", help="keep the files in this folder (for review)")
     a = ap.parse_args()
+    late_ok = False
+    if a.kind == "due":
+        if not ig.enabled():
+            raise SystemExit("The Instagram token is needed to see what's due.")
+        job = due()
+        if not job:
+            print("Nothing is due right now."); sys.exit(0)
+        a.kind, a.slot, hhmm = job
+        late_ok = True
+        print(f"Due: {a.kind} {hhmm}")
     do = not a.dry_run and os.environ.get("PUBLISH_ENABLED", "").lower() == "true" and not os.path.exists(
         os.path.join(ROOT, "PAUSED"))
     for k, var in (("post", "PUBLISH_POST"), ("carousel", "PUBLISH_CAROUSEL"), ("reel", "PUBLISH_REEL"),
@@ -206,6 +265,8 @@ if __name__ == "__main__":
     work = a.out or tempfile.mkdtemp()
     os.makedirs(work, exist_ok=True)
     waiting = do and not a.no_wait
+    if late_ok:
+        LATE_LIMIT = 120 * 60 if a.kind != "stories" else 240 * 60
     try:
         if a.kind == "post":
             if not a.slot:
