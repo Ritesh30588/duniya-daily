@@ -150,7 +150,7 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, av
 
     posted: the account's recent posts (newsbot.ig.recent); avoid: more titles to skip.
     """
-    max_age = float(max_age_hours or os.environ.get("MAX_AGE_HOURS", 18))
+    max_age = float(max_age_hours or os.environ.get("MAX_AGE_HOURS") or 18)
     now = dt.datetime.now(dt.timezone.utc)
     items = items if items is not None else fetch(read_feeds())
     titles = used_titles(posted) + list(avoid)
