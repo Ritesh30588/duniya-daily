@@ -109,7 +109,7 @@ def build(folder, date, items=None, posted=None):
                 tags.append(own[rnd])
     keywords = writer.clean_keywords(", ".join(", ".join(s["keywords"].split(",")[:2]) for s in stories[:5]))
     day = dt.date.fromisoformat(date)
-    lines = [f"🌍 AAJ KI DUNIYA | {day.day} {day:%b %Y}"]
+    lines = [f"🗞️ DUNIYA DAILY RECAP | {day.day} {day:%b}"]
     if lead["hook"]:
         lines.append(lead["hook"])
     lines += [f"Here are today's {len(stories)} biggest stories 👇", ""]
