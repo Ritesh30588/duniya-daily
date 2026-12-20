@@ -5,7 +5,7 @@ Picks 9 stories from the last 24 hours: 2 tech, 2 AI, 2 India, 2 global markets 
 outlets rank first; a story from one outlet is used only when there aren't enough.
 Works in a temporary folder: post.json, img/<key>.jpg and slides/ (rendered by generator/render.py).
 """
-import json, os, re, subprocess, sys
+import datetime as dt, json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -13,7 +13,6 @@ from newsbot import news, writer, photos  # noqa: E402
 
 QUOTA = [("tech", 2), ("ai", 2), ("india", 2), ("markets", 2), ("world", 1)]
 TAG = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS", "world": "WORLD"}
-DAY_TAGS = {"tech": "#TechNews", "ai": "#AINews", "india": "#IndiaNews", "markets": "#StockMarket", "world": "#WorldNews"}
 NUMS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"]
 
 
@@ -95,27 +94,38 @@ def build(folder, date, items=None, posted=None):
         stories.append({"key": key, "kicker": text["kicker"], "tag": TAG.get(st["category"], "NEWS"),
                         "headline": text["headline"], "sub": text["sub"] or "",
                         "sources": ", ".join(outlets), "source_urls": [st["url"]] + [o["url"] for o in others[:1]],
-                        "tags": text["tags"], "photo_credit": got[1] if got else "", "line": text.get("line") or text["sub"] or text["headline"],
+                        "tags": text["tags"], "keywords": text.get("keywords") or "", "hook": text.get("hook") or "",
+                        "photo_credit": got[1] if got else "", "line": text.get("line") or text["sub"] or text["headline"],
                         "category": st["category"], "ai": text["ai"]})
     lead = stories[0]
-    cats = [s["category"] for s in stories]
-    tags = list(dict.fromkeys(DAY_TAGS[c] for c in sorted(set(cats), key=lambda c: -cats.count(c)) if c in DAY_TAGS))[:4]
-    kickers = list(dict.fromkeys(s["kicker"].capitalize() for s in stories[:3] if s["ai"]))
-    hook = ", ".join(kickers) if len(kickers) == 3 else writer.shorten_words(
-        lead["headline"].replace("[", "").replace("]", ""), 10).rstrip("…")
-    lines = [f"{hook} 👀 Here are today's {len(stories)} biggest stories 🌍👇", ""]
+    # Like the big pages' daily recaps: a dated title line, the lead story's hook, the 9 headlines, a question,
+    # a keyword line for Instagram search and the top stories' specific hashtags (no generic ones).
+    tags = []
+    for rnd in range(3):  # the first specific tag of each top story, then their second ones...
+        for s in stories:
+            own = [t for t in re.findall(r"#\w+", s["tags"])
+                   if t.lower() != "#duniyadaily" and t not in writer.CATEGORY_HASHTAG.values()]
+            if len(own) > rnd and own[rnd] not in tags and len(tags) < 3:
+                tags.append(own[rnd])
+    keywords = writer.clean_keywords(", ".join(", ".join(s["keywords"].split(",")[:2]) for s in stories[:5]))
+    day = dt.date.fromisoformat(date)
+    lines = [f"🗞️ DUNIYA DAILY RECAP | {day.day} {day:%b}"]
+    if lead["hook"]:
+        lines.append(lead["hook"])
+    lines += [f"Here are today's {len(stories)} biggest stories 👇", ""]
     for n, s in enumerate(stories):
-        lines.append(f"{NUMS[n]} {s['headline'].replace('[', '').replace(']', '')}.")
+        head = s['headline'].replace('[', '').replace(']', '').rstrip('….').strip()
+        lines.append(f"{NUMS[n]} {head}{'' if head[-1:] in '?!' else '.'}")
     outlets = list(dict.fromkeys(o.strip() for s in stories for o in s["sources"].split(",")))
-    lines += ["", "💬 Which story surprised you most? Tell us in the comments.",
-              "🔖 Save this so you're up to date, and share it with a friend who never reads the news.",
-              "➕ Follow @theduniyadaily for the day's top tech, AI, India and markets news every evening at 8 PM.", "",
+    lines += ["", "💬 Which story surprised you most? Tell us in the comments 🤔",
+              "🔖 Save this and share it with a friend who never reads the news.",
+              "➕ Follow @theduniyadaily for the day's top stories every evening at 8 PM.", "",
               f"Sources: {', '.join(outlets[:8])}{' and others' if len(outlets) > 8 else ''} (named on each slide).",
-              "Made with AI assistance.", ""] + ([f"Photos: {'; '.join(credits)}.", ""] if credits else []) + [
-              " ".join(tags + ["#DuniyaDaily"])]
+              "Made with AI assistance.", ""] + ([f"Photos: {'; '.join(credits)}.", ""] if credits else []) + (
+              [f"[{keywords}]", ""] if keywords else []) + [" ".join(tags + ["#DuniyaDaily"])]
     post = {"date": date, "built_by": "github-actions", "photos": photos_map,
             "cover": {"background": lead["key"], "circles": [s["key"] for s in stories[1:7]]},
-            "stories": [{k: v for k, v in s.items() if k not in ("line", "category", "ai")} for s in stories],
+            "stories": [{k: v for k, v in s.items() if k not in ("line", "category", "ai", "keywords", "hook")} for s in stories],
             "caption": "\n".join(lines)}
     path = os.path.join(folder, "post.json")
     json.dump(post, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)

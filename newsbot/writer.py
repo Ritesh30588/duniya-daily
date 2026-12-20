@@ -1,6 +1,11 @@
 """Write an image post's text from the full article with a free AI model (Groq), or from the feed.
 
-Returns {"kicker", "headline", "sub", "body", "photo_query", "tags", "ai"}.
+Returns {"kicker", "headline", "sub", "body", "photo_query", "tags", "hook", "question", "keywords", "ai"}.
+
+Hashtags: big news pages use few, story-specific tags (names, companies, places, events), so "tags" holds
+up to 3 of those plus #DuniyaDaily; generic tags such as #News, #India or #StockMarket are dropped.
+"keywords" is a plain keyword line for Instagram search, "hook" the caption's first line and
+"question" the line that asks readers to comment.
 
 * GROQ_API_KEY set: the article page is read and the model writes the text in its own words.
   ANTHROPIC_API_KEY can be used instead (paid). GROQ_MODEL picks the model (default openai/gpt-oss-120b).
@@ -16,22 +21,31 @@ CATEGORY_KICKER = {"tech": "TECH NEWS", "ai": "AI UPDATE", "india": "INDIA NEWS"
 CATEGORY_TAG = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS"}
 CATEGORY_PHOTO = {"tech": "technology office", "ai": "artificial intelligence computer",
                   "india": "india city", "markets": "stock market screen"}
-CATEGORY_TAGS = {"tech": "#TechNews #Technology #BigTech #Innovation",
-                 "ai": "#AINews #ArtificialIntelligence #GenAI #FutureOfWork",
-                 "india": "#IndiaNews #India #Bharat #NewsUpdate",
-                 "markets": "#StockMarket #Sensex #Nifty #Economy"}
+# One mid-size tag per category, used only when the story gives fewer than 3 specific tags.
+CATEGORY_HASHTAG = {"tech": "#TechNews", "ai": "#AINews", "india": "#IndiaNews", "markets": "#MarketNews",
+                    "world": "#WorldNews"}
+# Tags so big that a post is buried in them at once.
+GENERIC_TAGS = {"news", "india", "bharat", "world", "tech", "technology", "ai", "health", "update", "newsupdate",
+                "breakingnews", "latestnews", "trending", "viral", "explore", "stockmarket", "economy", "business",
+                "innovation", "bigtech", "artificialintelligence", "genai", "futureofwork", "sensex", "nifty",
+                "finance", "science", "politics", "duniyadaily"}
+STOP_TITLE = {"The", "A", "An", "And", "Of", "In", "On", "For", "To", "With", "After", "As", "At", "By", "From",
+              "Is", "Are", "Its", "New", "Says", "Why", "How", "What", "Who", "Will", "Can", "Over", "Into", "Amid"}
 
 PROMPT = """You write one Instagram news post for Duniya Daily, an account for Indian readers about tech, AI, India and global markets.
-Use ONLY facts in the article below. Neutral wording, no opinion, no investment advice, no emojis.
+Use ONLY facts in the article below. Neutral wording, no opinion, no investment advice, no emojis (except in "hook").
 Every number you write must appear in the article. If unsure about a number, leave it out.
 
 Return JSON with these keys:
 "kicker": 2-5 words, UPPERCASE, a catchy label (e.g. "AI PRICE WAR").
-"headline": 9-14 words, Title Case. Put the key number or name in [square brackets] (shown in orange), at most 2 bracketed parts.
+"headline": 9-14 words, Title Case, a complete statement (never cut off, never ending with a bare year). Put the key number or name in [square brackets] (shown in orange), at most 2 bracketed parts.
 "sub": one sentence, at most 18 words: context or why it matters for India.
 "body": 3-5 short plain-text paragraphs (max 900 characters total) telling the full story for the caption.
 "photo_query": 2-4 words for a generic stock photo (a place, object or scene; never a person's name, never a logo).
-"tags": exactly 4 hashtags in one string, e.g. "#AI #OpenAI #Tech #India".
+"hook": the caption's first line, at most 14 words, starting with 1 or 2 fitting emojis, written to make a reader stop scrolling (e.g. "🤖⚡ OpenAI just made its fastest model free for everyone"). Factual, no clickbait, no question.
+"question": one short neutral question for readers to answer in the comments, at most 12 words (e.g. "Would you trust an AI with this?").
+"keywords": 4-6 search keywords separated by commas: the people, companies, places and topic of the story (e.g. "OpenAI, GPT-6, AI model launch, ChatGPT").
+"tags": exactly 3 specific hashtags in one string: the company, person, product, place or event of THIS story, e.g. "#OpenAI #SamAltman #ChatGPT". Never generic tags like #News #India #Tech #AI #Health #StockMarket #Trending.
 
 Outlet: {outlet}
 Title: {title}
@@ -115,7 +129,7 @@ def check(out, source):
         if not isinstance(out.get(k), str) or not out[k].strip():
             return f"missing {k}"
     allowed = numbers(source)
-    bad = numbers(" ".join(out[k] for k in ("kicker", "headline", "sub", "body"))) - allowed
+    bad = numbers(" ".join(str(out.get(k) or "") for k in ("kicker", "headline", "sub", "body", "hook"))) - allowed
     # Years and small counts (often written as words in the article) are fine.
     bad = {n for n in bad if not (len(n) == 4 and n.startswith("20")) and not (n.isdigit() and int(n) <= 10)}
     if bad:
@@ -123,6 +137,14 @@ def check(out, source):
     if out["headline"].count("[") > 2:
         return "more than 2 bracketed parts"
     return None
+
+
+def tidy_headline(text):
+    """Drop a bare year stuck on the end ("... Abstract Reasoning 2026"), keep "... in 2026"."""
+    m = re.search(r"\s(\w+)\s+\[?(?:19|20)\d\d\]?\W*$", text)
+    if m and m.group(1).lower() not in ("in", "of", "by", "since", "for", "until", "till", "from", "to", "year"):
+        text = text[:m.end(1)]
+    return text
 
 
 def shorten_words(text, n):
@@ -136,10 +158,59 @@ def from_feed(story):
     return {"kicker": CATEGORY_KICKER.get(cat, "TOP STORY"), "headline": shorten_words(story["title"], 16),
             "sub": shorten_words(first, 18) if first != story["title"] else "",
             "body": story["summary"][:900] or story["title"], "photo_query": CATEGORY_PHOTO.get(cat, "city skyline"),
-            "tags": CATEGORY_TAGS.get(cat, "#News #India #World #Update"), "ai": False}
+            "tags": "", "hook": "", "question": "", "keywords": "", "ai": False}
+
+
+def specific_tags(text):
+    """The story's specific hashtags from the AI's answer, without generic ones."""
+    out = []
+    for t in re.findall(r"#(\w+)", text or ""):
+        if t.lower() not in GENERIC_TAGS and t.lower() not in (o[1:].lower() for o in out):
+            out.append("#" + t)
+    return out
+
+
+def title_names(title):
+    """The names in a headline (runs of capitalised words), for the feed fallback."""
+    words = re.findall(r"[A-Za-z][\w'-]*", title)
+    if words and sum(w[0].isupper() for w in words) > 0.6 * len(words):
+        return []  # Title Case: capitals don't mark names
+    names = []
+    for run in re.findall(r"(?:[A-Z][\w'-]*\s?){1,2}", title):
+        name = " ".join(w.strip("'") for w in run.split() if w not in STOP_TITLE)
+        if len(name) > 2 and not name.isdigit() and name not in names:
+            names.append(name)
+    return names
+
+
+def title_tags(title):
+    return specific_tags(" ".join("#" + re.sub(r"\W", "", n) for n in title_names(title)))
+
+
+def clean_keywords(text):
+    if isinstance(text, list):
+        text = ", ".join(map(str, text))
+    words = [w.strip(" .#[]") for w in str(text or "").replace("\n", ",").split(",")]
+    return ", ".join(dict.fromkeys(w for w in words if w))[:200]
+
+
+def hashtags(text, story):
+    """At most 3 specific tags, filled with the category's tag, then #DuniyaDaily: 4 at most."""
+    tags = (specific_tags(text["tags"]) or title_tags(story["title"]))[:3]
+    if len(tags) < 3 and CATEGORY_HASHTAG.get(story["category"]):
+        tags.append(CATEGORY_HASHTAG[story["category"]])
+    return " ".join(tags + ["#DuniyaDaily"])
 
 
 def write(story):
+    out = _write(story)
+    out["tags"] = hashtags(out, story)
+    if not out.get("keywords"):
+        out["keywords"] = clean_keywords(", ".join(title_names(story["title"])))
+    return out
+
+
+def _write(story):
     article = article_text(story["url"])
     source = f"{story['title']}\n{story['summary']}\n{article}"
     if len(article) < 600:
@@ -157,11 +228,13 @@ def write(story):
             continue
         problem = check(out, source)
         if not problem:
-            out["headline"] = shorten_words(out["headline"], 16)
+            out["headline"] = tidy_headline(shorten_words(out["headline"], 16))
             out["sub"] = shorten_words(out["sub"], 20)
             out["kicker"] = shorten_words(out["kicker"].upper(), 5)
             out["body"] = out["body"].strip()[:1200]
-            out["tags"] = " ".join(re.findall(r"#\w+", out["tags"])[:4])
+            out["hook"] = shorten_words(str(out.get("hook") or "").strip().split("\n")[0], 16)
+            out["question"] = shorten_words(str(out.get("question") or "").strip().split("\n")[0], 14)
+            out["keywords"] = clean_keywords(out.get("keywords"))
             out["ai"] = True
             return out
         print(f"[writer] answer {attempt} rejected: {problem}")
