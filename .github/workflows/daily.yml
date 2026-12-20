@@ -89,6 +89,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          ARTICLE_PHOTOS: ${{ vars.ARTICLE_PHOTOS }}
           MAX_AGE_HOURS: ${{ vars.MAX_AGE_HOURS }}
           MUSIC_FETCH: ${{ vars.MUSIC_FETCH }}
           REEL_STORY_COUNT: ${{ vars.REEL_STORY_COUNT }}

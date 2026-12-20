@@ -29,7 +29,7 @@ flowchart TD
     E -- No --> X["Skip this slot"]
     E -- Yes --> W["Free AI (Groq) reads each article<br/>writes headline, summary, caption"]
     W -- "Number not in the article" --> W2["Ask once more,<br/>else use the feed's text"]
-    W --> PH["Free photo per story<br/>Pixabay, else Wikimedia Commons"]
+    W --> PH["Photo per story: the article's own picture<br/>else Pixabay / Wikimedia Commons"]
     W2 --> PH
     PH --> G{"Post or carousel?"}
     G -- Post --> I["Draw the image<br/>cream or navy tile"]
@@ -61,7 +61,7 @@ flowchart TD
 - **News mix**: image posts prefer markets (8 AM), tech (11 AM), AI (2 PM) and India (5 PM); the carousel takes 2 tech, 2 AI, 2 India, 2 global markets and 1 world story.
 - **News filter**: skips deals, gift guides, reviews, how-tos, questions, opinion and live blogs; ranks real news higher, stories carried by several outlets first; never repeats a story from the last 3 days' posts.
 - **Free AI writing** (Groq): reads the full article and writes the headline, summary and caption. Any number that isn't in the article gets the answer rejected.
-- **A photo on every post and slide**: free-licence photos from Pixabay, or Wikimedia Commons when there's no Pixabay key, avoiding photos of people.
+- **The story's own photo on every post and slide**: the picture from the news article, credited on the image ("Photo: Reuters"). If there isn't one, a free photo from Pixabay or Wikimedia Commons.
 - **Longer story in the caption**: the image shows the short version and says "Read more in the caption" when there is more.
 - **Checkerboard grid**: image posts alternate cream and navy; the carousel cover is light, the Reel cover navy.
 - **Reel every night**: 30 seconds, 41 transitions in turn, different free music each time with the artist credited.
@@ -141,10 +141,15 @@ things wrong, so look at the posts now and then; every image post's caption link
 
 ### Images
 
-`newsbot/photos.py` searches for the AI's photo words on Pixabay (Pixabay Content License: free, no credit needed),
-then on Wikimedia Commons (public domain, CC0, CC BY and CC BY-SA, with the author credited in the caption), avoiding photos
-that look like they show people. No news-agency or article photos are used. If nothing is found, a navy globe graphic
-is drawn instead. `newsbot/single.py` draws the 1080x1350 image post and `generator/render.py` the carousel. The
+`newsbot/photos.py` uses each story's own picture: the article page's `og:image`, or the image in the feed, if it is
+at least 700 pixels wide and landscape. It is credited on the image as "Photo: <outlet>" and in the caption. If there
+is no usable article picture, it searches for the AI's photo words on Pixabay (`PIXABAY_API_KEY`; free, no credit
+needed), then on Wikimedia Commons (public domain and CC, with the author credited in the caption), avoiding photos
+that look like they show people. If nothing is found, a navy globe graphic is drawn instead.
+
+**Copyright:** article pictures belong to the publisher or its photo agency (Reuters, AP, Getty...). Reusing them, even
+with a credit, can bring copyright claims, removed posts or account restrictions on Instagram. To use only free photos,
+set the variable `ARTICLE_PHOTOS=false`. `newsbot/single.py` draws the 1080x1350 image post and `generator/render.py` the carousel. The
 first image post of the day is cream, the next navy, and so on; with 6 tiles a day the 3-wide grid forms a
 checkerboard. A skipped slot, posting by hand, deleting or pinning can shift the pattern.
 
@@ -205,6 +210,7 @@ files for 1 day.
 | `MAX_AGE_HOURS` | `18` | How old an image post's story can be |
 | `REEL_STORY_COUNT` | `4` | Stories in the Reel (plus the cover) |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | The free model that writes |
+| `ARTICLE_PHOTOS` | `true` | Use each story's own picture; `false` uses only free-licence photos |
 | `IG_API_HOST` | `graph.facebook.com` | `graph.instagram.com` for Instagram Login tokens |
 
 Brand colours, fonts and layout are in `generator/render.py` (carousel) and `newsbot/single.py` (image posts).
@@ -231,7 +237,7 @@ python scripts/run.py stories --dry-run --out out/stories           # needs IG_A
 | `feeds.txt` | News feeds |
 | `newsbot/news.py` | Feeds, filter and ranking |
 | `newsbot/writer.py` | Reads the article and writes the text with the free AI model |
-| `newsbot/photos.py` | Free photo search (Pixabay, Wikimedia Commons) |
+| `newsbot/photos.py` | The story's own picture, or a free photo (Pixabay, Wikimedia Commons) |
 | `newsbot/single.py`, `generator/render.py` | Image post and carousel drawing |
 | `newsbot/carousel.py` | Picks and writes the carousel's 9 stories |
 | `generator/reel.py`, `generator/stories.py` | Reel video and Story images |
@@ -242,13 +248,13 @@ python scripts/run.py stories --dry-run --out out/stories           # needs IG_A
 ## Rules the content follows
 
 - Sources named on every slide and post; stories from several outlets preferred.
-- Free-licence photos only; no news-agency or article photos; CC BY photos credited.
+- Each story's own picture, credited to the outlet; otherwise free-licence photos, CC ones credited.
 - Neutral wording, no opinions, no investment advice.
 - At most 5 hashtags per post (Instagram's limit).
 - AI-assisted, stated in every caption.
 
 ## Credits and licences
 
-- Photos: Pixabay Content License, or public domain / CC from Wikimedia Commons (credited in the caption).
+- Photos: the news outlets' own pictures (credited on each image), or Pixabay / Wikimedia Commons free licences.
 - Music: free licences from Openverse or Wikimedia Commons, credited in each Reel's caption.
 - Fonts: Montserrat and Inter, SIL Open Font License (`fonts/`).

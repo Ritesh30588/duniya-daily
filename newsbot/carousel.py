@@ -80,12 +80,12 @@ def build(folder, date, items=None, posted=None):
         print(f"[story] {st['category']:7} cov={st.get('coverage', 0)} {st['outlet']}: {st['title'][:80]}")
         text = writer.write(st)
         key = key_for(st, keys)
-        got = photos.find(text["photo_query"], os.path.join(img_dir, f"{key}.jpg"),
+        got = photos.for_story(st, text["photo_query"], os.path.join(img_dir, f"{key}.jpg"),
                           writer.CATEGORY_PHOTO.get(st["category"], "city skyline"))
         if got:
             photos_map[key] = got[2]
-            if got[1]:
-                credits.append(got[1].replace("Photo: ", ""))
+            if got[3] and got[3].replace("Photo: ", "") not in credits:
+                credits.append(got[3].replace("Photo: ", ""))
         else:
             placeholder(os.path.join(img_dir, f"{key}.jpg"), st["category"])
             photos_map[key] = "generated"
@@ -95,7 +95,7 @@ def build(folder, date, items=None, posted=None):
         stories.append({"key": key, "kicker": text["kicker"], "tag": TAG.get(st["category"], "NEWS"),
                         "headline": text["headline"], "sub": text["sub"] or "",
                         "sources": ", ".join(outlets), "source_urls": [st["url"]] + [o["url"] for o in others[:1]],
-                        "tags": text["tags"], "line": text.get("line") or text["sub"] or text["headline"],
+                        "tags": text["tags"], "photo_credit": got[1] if got else "", "line": text.get("line") or text["sub"] or text["headline"],
                         "category": st["category"], "ai": text["ai"]})
     lead = stories[0]
     cats = [s["category"] for s in stories]
@@ -111,8 +111,7 @@ def build(folder, date, items=None, posted=None):
               "🔖 Save this so you're up to date, and share it with a friend who never reads the news.",
               "➕ Follow @theduniyadaily for the day's top tech, AI, India and markets news every evening at 8 PM.", "",
               f"Sources: {', '.join(outlets[:8])}{' and others' if len(outlets) > 8 else ''} (named on each slide).",
-              ("Photos: free licence (Pixabay / Wikimedia Commons). " if any(v != "generated" for v in photos_map.values()) else "")
-              + "Made with AI assistance.", ""] + ([f"Photo credits: {'; '.join(credits)}.", ""] if credits else []) + [
+              "Made with AI assistance.", ""] + ([f"Photos: {'; '.join(credits)}.", ""] if credits else []) + [
               " ".join(tags + ["#DuniyaDaily"])]
     post = {"date": date, "built_by": "github-actions", "photos": photos_map,
             "cover": {"background": lead["key"], "circles": [s["key"] for s in stories[1:7]]},

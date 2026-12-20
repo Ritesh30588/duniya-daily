@@ -1,4 +1,11 @@
-"""Find a free photo for a post or slide. Tries, in order:
+"""Find the photo for a post or slide.
+
+for_story() first uses the news story's own picture (the article page's og:image, or the image in
+the feed), credited on the image as "Photo: <outlet>". Turn that off with ARTICLE_PHOTOS=false.
+Note: these pictures belong to the publisher or its photo agency; reusing them can bring copyright
+claims or takedowns on Instagram.
+
+If there is no article picture, find() looks for a free one. It tries, in order:
 
 1. Pixabay (PIXABAY_API_KEY, free and instant at pixabay.com/api/docs): Pixabay Content License,
    free for commercial use, no credit required. Best results.
@@ -69,6 +76,45 @@ def pexels(q):
     return [{"id": f"px{p['id']}", "src": p["src"].get("large2x") or p["src"]["original"], "page": p["url"],
              "text": p.get("alt") or "", "credit": f"Photo: {p.get('photographer', 'Pexels')} / Pexels"}
             for p in d.get("photos", [])]
+
+
+def article_photo(story, dest):
+    if os.environ.get("ARTICLE_PHOTOS", "true").lower() == "false":
+        return None
+    from newsbot.writer import PAGE_IMAGE
+    from PIL import Image
+    for src in (PAGE_IMAGE.get(story["url"]), story.get("image")):
+        if not src or src in USED or re.search(r"(?i)logo|placeholder|default|icon|avatar|sprite", src):
+            continue
+        try:
+            _download(src, dest)
+            with Image.open(dest) as im:
+                w, h = im.size
+                if w < 700 or w < h * 0.9:
+                    raise ValueError(f"too small or not landscape ({w}x{h})")
+                if im.mode != "RGB":
+                    im.convert("RGB").save(dest, "JPEG", quality=92)
+        except Exception as e:
+            print(f"[photo] article picture not usable: {e}")
+            continue
+        USED.add(src)
+        print(f"[photo] article picture from {story['outlet']}: {src[:100]}")
+        return dest, f"Photo: {story['outlet']}", src, f"Photo: {story['outlet']}"
+    return None
+
+
+def for_story(story, query, dest, fallback_query=None):
+    """The story's own picture if possible, else a free photo.
+
+    Returns (path, short credit for the image, source URL, credit for the caption or "") or None."""
+    got = article_photo(story, dest)
+    if got:
+        return got
+    got = find(query, dest, fallback_query)
+    if got:
+        src = "Pixabay" if "pixabay" in got[2] else "Pexels" if "pexels" in got[2] else "Wikimedia Commons"
+        return got[0], f"Photo: {src}", got[2], got[1]
+    return None
 
 
 def find(query, dest, fallback_query=None):

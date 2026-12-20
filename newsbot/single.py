@@ -9,7 +9,7 @@ import math, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "generator"))
 import cairocffi as cairo  # noqa: E402
 from render import (W, H, NAVY, AMBER, ORANGE, INK, GREY, WHITE, HANDLE, font, cover_surface,  # noqa: E402
-                    rrect, globe, rich_lines, plain, pill, save)
+                    rrect, globe, rich_lines, plain, pill, save, photo_credit)
 
 CREAM = (0.985, 0.968, 0.94)
 DEEP = (9 / 255, 17 / 255, 36 / 255)
@@ -65,6 +65,8 @@ def draw(post, photo, out, theme="light"):
         c.set_source_rgb(*WHITE); c.move_to((W - c.text_extents(lbl)[4]) / 2, iy + ih - 70); c.show_text(lbl)
     if photo:
         pill(c, post["tag"].upper(), 40, iy + ih - 74)
+        if post.get("photo_credit"):
+            photo_credit(c, post["photo_credit"], iy + ih)
     c.set_source_rgb(*ORANGE); c.rectangle(0, iy + ih, W, 8); c.fill()
     # text, shrinking until it fits above the footer
     more = post.get("read_more")

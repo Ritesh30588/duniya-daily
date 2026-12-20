@@ -122,6 +122,13 @@ def pill(c, text, x, y, size=26):
     c.set_source_rgb(*AMBER); c.move_to(x + 20, y + size + 5); c.show_text(text)
 
 
+def photo_credit(c, text, bottom):
+    """Small credit at the bottom right of a photo, e.g. "Photo: Reuters"."""
+    font(c, 20, False, "Inter"); tw = c.text_extents(text)[4]
+    c.set_source_rgba(0, 0, 0, 0.45); rrect(c, W - 40 - tw - 24, bottom - 52, tw + 24, 34, 17); c.fill()
+    c.set_source_rgba(1, 1, 1, 0.92); c.move_to(W - 40 - tw - 12, bottom - 29); c.show_text(text)
+
+
 def save(surface, path):
     b = io.BytesIO(); surface.write_to_png(b); b.seek(0)
     Image.open(b).convert("RGB").save(path, "JPEG", quality=93)
@@ -141,6 +148,8 @@ def story_slide(st, n, total, img_dir, out):
     g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0, 0, 0, 0.45)
     c.set_source(g); c.rectangle(0, iy + ih - 160, W, 160); c.fill()
     pill(c, st["tag"].upper(), 40, iy + ih - 74)
+    if st.get("photo_credit"):
+        photo_credit(c, st["photo_credit"], iy + ih)
     font(c, 30); t = f"{n:02d}/{total:02d}"; tw = c.text_extents(t)[4]
     c.set_source_rgba(0, 0, 0, 0.55); rrect(c, W - 40 - tw - 36, iy + 24, tw + 36, 52, 26); c.fill()
     c.set_source_rgb(*WHITE); c.move_to(W - 40 - tw - 18, iy + 60); c.show_text(t)
@@ -192,7 +201,7 @@ def cover_slide(post, img_dir, out):
     c.set_source_rgb(*NAVY); c.move_to((W - c.text_extents(t1)[4]) / 2, y0 + 96); c.show_text(t1)
     t2 = "IN THE WORLD"
     c.set_source_rgb(*ORANGE); c.move_to((W - c.text_extents(t2)[4]) / 2, y0 + 96 + 88 * f); c.show_text(t2)
-    font(c, 22, False, "Inter"); t = "AI-assisted \u00b7 free-licence photos"
+    font(c, 22, False, "Inter"); t = "AI-assisted \u00b7 photo credits on each slide"
     c.set_source_rgb(*GREY); c.move_to((W - c.text_extents(t)[4]) / 2, H - 92); c.show_text(t)
     font(c, 24); c.set_source_rgb(*NAVY); c.move_to(50, H - 40); c.show_text(HANDLE)
     sw = "SWIPE \u00bb"; c.set_source_rgb(*ORANGE); c.move_to(W - 50 - c.text_extents(sw)[4], H - 40); c.show_text(sw)
@@ -208,7 +217,7 @@ def close_slide(post, out):
     y = plain(c, f"Follow {HANDLE} for the top stories in tech, AI, India and markets, every evening at {POST_TIME}.",
               900, 38, W - 160, (0.85, 0.88, 0.94))
     plain(c, post.get("question", "Which story surprised you most? Comment below."), y + 30, 38, W - 160, WHITE, bold=True)
-    font(c, 24, False, "Inter"); t = "Free-licence photos \u00b7 AI-assisted"
+    font(c, 24, False, "Inter"); t = "Photo credits on each slide \u00b7 AI-assisted"
     c.set_source_rgb(0.6, 0.65, 0.75); c.move_to((W - c.text_extents(t)[4]) / 2, H - 50); c.show_text(t)
     save(s, out)
 

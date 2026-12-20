@@ -90,13 +90,15 @@ def make_post(slot, work, do, waiting):
         print("Not enough fresh news; skipping this slot."); return
     print(f"[pick] {story['category']} | {story['outlet']} | {story['title']}")
     text = writer.write(story)
-    got = photos.find(text["photo_query"], os.path.join(work, "photo.jpg"), writer.CATEGORY_PHOTO.get(story["category"]))
+    got = photos.for_story(story, text["photo_query"], os.path.join(work, "photo.jpg"),
+                           writer.CATEGORY_PHOTO.get(story["category"]))
     today = now().date()
     done_today = sum(1 for m in posted if m.get("media_type") == "IMAGE" and m["time"].astimezone(IST).date() == today)
     theme = "light" if done_today % 2 == 0 else "dark"
     body, sub = text["body"].strip(), text["sub"].strip()
     card = {"kicker": text["kicker"], "tag": LABEL.get(story["category"], "NEWS"), "headline": text["headline"],
-            "sub": sub, "source": story["outlet"], "read_more": len(body) > len(sub) + 120}
+            "sub": sub, "source": story["outlet"], "read_more": len(body) > len(sub) + 120,
+            "photo_credit": got[1] if got else ""}
     out = os.path.join(work, "post.jpg")
     single.draw(card, got[0] if got else None, out, theme)
     headline = text["headline"].replace("[", "").replace("]", "")
@@ -104,7 +106,7 @@ def make_post(slot, work, do, waiting):
     caption = fit("\n\n".join(p for p in [
         f"{headline} 📰", body,
         f"Source: {story['outlet']}. Original story: {story['url']}",
-        (got[1] + ". " if got and got[1] else "") + ("Written with AI assistance from the source article." if text["ai"]
+        (got[3] + ". " if got and got[3] else "") + ("Written with AI assistance from the source article." if text["ai"]
                                          else "Text from the outlet's summary."),
         f"➕ Follow {HANDLE} for tech, AI, India and markets news all day, and the day's top 9 stories every evening at 8 PM.",
         " ".join(tags)] if p))

@@ -99,7 +99,8 @@ def fetch(feeds):
         except Exception as e:
             print(f"[feed] {url}: {e}")
             continue
-        ns = {"a": "http://www.w3.org/2005/Atom", "c": "http://purl.org/rss/1.0/modules/content/"}
+        ns = {"a": "http://www.w3.org/2005/Atom", "c": "http://purl.org/rss/1.0/modules/content/",
+              "m": "http://search.yahoo.com/mrss/"}
         entries = root.findall(".//item") or root.findall(".//a:entry", ns)
         for e in entries:
             def t(*names):
@@ -113,10 +114,19 @@ def fetch(feeds):
                 x = e.find("a:link", ns)
                 link = x.get("href") if x is not None else ""
             title = clean(t("title", "a:title"))
-            summary = clean(t("c:encoded", "description", "a:content", "a:summary"))
+            raw = t("c:encoded", "description", "a:content", "a:summary")
+            summary = clean(raw)
+            image = ""
+            for tag in ("m:content", "m:thumbnail", "enclosure", "m:group/m:content"):
+                x = e.find(tag, ns)
+                if x is not None and x.get("url") and ("image" in (x.get("type") or x.get("medium") or "image")):
+                    image = x.get("url"); break
+            if not image:
+                m = re.search(r'<img[^>]+src="(https?://[^"]+)"', html.unescape(raw or ""))
+                image = m.group(1) if m else ""
             date = parse_date(t("pubDate", "a:published", "a:updated", "{http://purl.org/dc/elements/1.1/}date"))
             if title and link:
-                items.append({"category": cat, "title": title, "url": link.strip(), "summary": summary,
+                items.append({"category": cat, "title": title, "url": link.strip(), "summary": summary, "image": html.unescape(image),
                               "date": date, "outlet": outlet(link or url)})
     return items
 

@@ -39,6 +39,19 @@ Article:
 {article}"""
 
 
+PAGE_IMAGE = {}  # article URL -> its og:image, read while fetching the article
+
+
+def og_image(page):
+    for pat in (r'<meta[^>]+property=["\']og:image(?::secure_url)?["\'][^>]+content=["\']([^"\']+)',
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+                r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)'):
+        m = re.search(pat, page, re.I)
+        if m and m.group(1).startswith("http"):
+            return html.unescape(m.group(1))
+    return ""
+
+
 def article_text(url, limit=6000):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
@@ -46,6 +59,7 @@ def article_text(url, limit=6000):
     except Exception as e:
         print(f"[writer] could not read the article: {e}")
         return ""
+    PAGE_IMAGE[url] = og_image(page)
     if re.search(r'"isAccessibleForFree"\s*:\s*"?false', page):
         print("[writer] paywalled page; using the feed text")
         return ""
