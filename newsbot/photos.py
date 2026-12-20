@@ -40,8 +40,14 @@ def _get(url, headers=None, tries=2):
             time.sleep(3)
 
 
-def _download(src, dest):
-    with urllib.request.urlopen(urllib.request.Request(src, headers=UA), timeout=60) as r:
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/131.0 Safari/537.36", "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"}
+
+
+def _download(src, dest, referer=None):
+    # News sites' image servers often refuse bot user agents or requests without their own site as referer.
+    headers = {**BROWSER, "Referer": referer} if referer else UA
+    with urllib.request.urlopen(urllib.request.Request(src, headers=headers), timeout=60) as r:
         data = r.read()
     if len(data) < 20_000:
         raise ValueError("image too small")
@@ -99,7 +105,7 @@ def article_photo(story, dest):
         if not src or src in USED or re.search(r"(?i)logo|placeholder|default|icon|avatar|sprite", src):
             continue
         try:
-            _download(src, dest)
+            _download(src, dest, re.sub(r"^(https?://[^/]+).*", r"\1/", story["url"]))
             with Image.open(dest) as im:
                 w, h = im.size
                 if w < 700 or w < h * 0.9:

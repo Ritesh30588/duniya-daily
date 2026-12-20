@@ -109,9 +109,14 @@ def trigger_short(story_url, source, title, category):
         print(f"[shorts] trigger failed (Instagram post is unaffected): {e}")
 
 
+OUTLET_FEEDS = {"NDTV": ["https://feeds.feedburner.com/ndtvnews-india-news",
+                         "https://feeds.feedburner.com/ndtvnews-top-stories",
+                         "https://feeds.feedburner.com/ndtvnews-latest"]}
+
+
 def story_from_url(url, category, posted):
     """Rebuild a story from a link, e.g. to post it again. Text comes from our earlier post if there is one."""
-    key = url.split("?")[0].rstrip("/")
+    key = url.split("?")[0].split("#")[0].rstrip("/")
     title, summary = "", ""
     for m in posted:
         cap = m.get("caption") or ""
@@ -121,10 +126,19 @@ def story_from_url(url, category, posted):
             summary = parts[1] if len(parts) > 1 else ""
             print(f"[repost] text from our post {m.get('permalink')}")
             break
+    # The story's picture from the outlet's RSS feed (works even when the article page blocks GitHub).
+    image = ""
+    feeds = [(c, f) for c, f in news.read_feeds() if news.outlet(f) == news.outlet(key)] + \
+        [("india", f) for f in OUTLET_FEEDS.get(news.outlet(key), [])]
+    for it in news.fetch(feeds):
+        if it["url"].split("?")[0].split("#")[0].rstrip("/") == key:
+            image, title, summary = it["image"], title or it["title"], summary or it["summary"]
+            print(f"[repost] found in feed; image: {image[:100]}")
+            break
     if not title:
         title = key.rsplit("/", 1)[-1].replace("-", " ").strip()
     return {"category": category or "india", "title": title, "url": key, "summary": summary,
-            "outlet": news.outlet(key), "image": "", "time": now()}
+            "outlet": news.outlet(key), "image": image, "time": now()}
 
 
 def make_post(slot, work, do, waiting, url=None, category=None):
