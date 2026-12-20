@@ -9,13 +9,14 @@ on:
     # GitHub often starts scheduled runs late or skips them, so this runs every 15 minutes and
     # scripts/run.py works out what is due (and not yet on Instagram) from the time of day:
     # 8:00, 11:00, 2:00, 5:00 image posts · 10:00 Stories · 8:00 PM carousel · 9:30 PM Reel.
+    # Backup only: a long "keep" run (below) does the real work and starts the next one itself.
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
     inputs:
       kind:
         description: "What to make"
         type: choice
-        options: [post, carousel, reel, stories]
+        options: [post, carousel, reel, stories, keep]
         default: post
       slot:
         description: "Image post slot (for post)"
@@ -39,15 +40,19 @@ on:
 permissions:
   contents: write   # only to push and then delete the temporary media branch
   issues: write
+  actions: write    # the keep run starts the next keep run
 
+# GitHub starts scheduled runs hours late or not at all, so one "keep" run stays up for about
+# 5 hours, checks every 5 minutes what is due, and then starts the next keep run itself. The cron
+# above only restarts the chain if it ever breaks. Manual runs use their own group so they never wait.
 concurrency:
-  group: duniya-daily
+  group: duniya-daily-${{ (github.event_name == 'schedule' || github.event.inputs.kind == 'keep') && 'keep' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -57,8 +62,8 @@ jobs:
           URL_RAW: ${{ github.event.inputs.url }}
         run: |
           URL_IN=$(printf '%s' "$URL_RAW" | sed 's/[?#].*//' | tr -cd 'A-Za-z0-9:/._%-')
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            echo "args=due" >> $GITHUB_OUTPUT
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.kind }}" = "keep" ]; then
+            echo "args=keep" >> $GITHUB_OUTPUT
           else
             a="${{ github.event.inputs.kind }}"
             [ "$a" = "post" ] && a="post --slot ${{ github.event.inputs.slot }}"
@@ -100,7 +105,26 @@ jobs:
           REEL_STORY_COUNT: ${{ vars.REEL_STORY_COUNT }}
           YT_DISPATCH_TOKEN: ${{ secrets.YT_DISPATCH_TOKEN }}
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/run.py ${{ steps.job.outputs.args }}
+        run: |
+          if [ "${{ steps.job.outputs.args }}" != "keep" ]; then
+            exec python scripts/run.py ${{ steps.job.outputs.args }}
+          fi
+          end=$((SECONDS + 300 * 60)); failed=0
+          while [ $SECONDS -lt $end ]; do
+            echo "::group::$(TZ=Asia/Kolkata date '+%H:%M IST') check"
+            python scripts/run.py due || failed=1
+            echo "::endgroup::"
+            sleep 300
+          done
+          exit $failed
+
+      - name: Start the next keep run
+        if: always() && steps.job.outputs.args == 'keep'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST repos/${{ github.repository }}/actions/workflows/daily.yml/dispatches \
+            -f ref=${{ github.ref_name }} -f 'inputs[kind]=keep' -f 'inputs[dry_run]=false' && echo "Next keep run started"
 
       - name: Keep dry-run files for review (1 day)
         if: github.event.inputs.dry_run == 'true'
