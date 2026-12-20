@@ -14,7 +14,6 @@ ai       https://the-decoder.com/feed/
 ai       https://techcrunch.com/tag/ai/feed/
 india    https://www.thehindu.com/news/national/feeder/default.rss
 india    https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms
-india    https://feeds.feedburner.com/ndtvnews-india-news
 india    https://www.livemint.com/rss/politics
 markets  https://www.cnbc.com/id/10000664/device/rss/rss.html
 markets  https://www.livemint.com/rss/markets

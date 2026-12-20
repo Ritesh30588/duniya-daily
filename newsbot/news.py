@@ -176,7 +176,7 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, av
         it["others"] = [o for o in items if o is not it and o["outlet"] != it["outlet"]
                         and similar(it["title"], o["title"], 0.45)]
         age_h = (now - it["date"]).total_seconds() / 3600
-        it["score"] = (3 * it["coverage"] + (4 if it["category"] == prefer else 0)
+        it["score"] = (3 * it["coverage"] + (7 if it["category"] == prefer else 0)
                        + (2 if NEWS_TOPICS.search(it["title"]) else 0) + max(0, 6 - age_h / 3)
                        + (1 if len(it["summary"]) > 200 else 0))
     pool.sort(key=lambda x: -x["score"])
