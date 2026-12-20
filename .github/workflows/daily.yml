@@ -85,6 +85,7 @@ jobs:
           MAX_AGE_HOURS: ${{ vars.MAX_AGE_HOURS }}
           MUSIC_FETCH: ${{ vars.MUSIC_FETCH }}
           REEL_STORY_COUNT: ${{ vars.REEL_STORY_COUNT }}
+          YT_DISPATCH_TOKEN: ${{ secrets.YT_DISPATCH_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: python scripts/run.py ${{ steps.job.outputs.args }}
 

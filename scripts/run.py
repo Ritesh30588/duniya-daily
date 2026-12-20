@@ -11,7 +11,7 @@ Each run works in a temporary folder. To publish, the images get a temporary pub
 are read from the Instagram account itself, so no history is kept.
 Posting needs PUBLISH_ENABLED=true; otherwise every run is a dry run.
 """
-import argparse, datetime as dt, os, re, shutil, sys, tempfile, time, urllib.request
+import argparse, datetime as dt, json, os, re, shutil, sys, tempfile, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -83,6 +83,32 @@ def publish(kind, files, do, *args):
                     print(f"Story {os.path.basename(f)} failed: {e}")
 
 
+YT_REPO = os.environ.get("YT_SHORTS_REPO") or "Ritesh30588/duniya-daily-youtube"
+
+
+def trigger_short(story_url, source, title, category):
+    """Start the YouTube Shorts workflow for this story after it goes live on Instagram."""
+    token = os.environ.get("YT_DISPATCH_TOKEN", "").strip()
+    if not token:
+        print("[shorts] YT_DISPATCH_TOKEN not set; skipping Short trigger"); return
+    if not story_url or not story_url.startswith("http"):
+        print("[shorts] no article URL; skipping Short trigger"); return
+    payload = json.dumps({"ref": "main", "inputs": {
+        "story_url": story_url, "story_title": title or "", "story_source": source or "",
+        "story_category": category or "",
+    }}).encode()
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{YT_REPO}/actions/workflows/youtube.yml/dispatches",
+        data=payload, method="POST",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                 "Content-Type": "application/json", "User-Agent": "duniya-daily"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            print(f"[shorts] YouTube Short started for {source or 'story'}: {story_url} (HTTP {r.status})")
+    except Exception as e:
+        print(f"[shorts] trigger failed (Instagram post is unaffected): {e}")
+
+
 def make_post(slot, work, do, waiting):
     posted = posted_recent()
     story = news.pick(SLOTS[slot], posted=posted)
@@ -113,15 +139,25 @@ def make_post(slot, work, do, waiting):
     open(os.path.join(work, "caption.txt"), "w", encoding="utf-8").write(caption + "\n")
     if wait_for(AT[slot], waiting):
         publish("image", [out], do, caption)
+        if do:
+            trigger_short(story["url"], story["outlet"], headline, story["category"])
 
 
 def make_carousel(work, do, waiting):
     posted = posted_recent()
     if any(m.get("media_type") == "CAROUSEL_ALBUM" and m["time"].astimezone(IST).date() == now().date() for m in posted):
         print("Today's carousel is already posted."); return
-    slides, caption, _ = carousel.build(work, now().date().isoformat(), posted=posted)
+    slides, caption, stories = carousel.build(work, now().date().isoformat(), posted=posted)
     if wait_for(AT["carousel"], waiting):
         publish("carousel", slides, do, caption)
+        if do:
+            # Lead story of the carousel, skipping ones that already got a Short from an image post.
+            used_text = " ".join((m.get("caption") or "") for m in posted_recent())
+            lead = next((s for s in stories if (s.get("source_urls") or [""])[0]
+                         and s["source_urls"][0] not in used_text), None)
+            if lead:
+                trigger_short(lead["source_urls"][0], lead["sources"].split(",")[0].strip(),
+                              lead["headline"].replace("[", "").replace("]", ""), lead["tag"].lower())
 
 
 def todays_carousel(posted, day):
