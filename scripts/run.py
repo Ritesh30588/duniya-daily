@@ -109,9 +109,27 @@ def trigger_short(story_url, source, title, category):
         print(f"[shorts] trigger failed (Instagram post is unaffected): {e}")
 
 
-def make_post(slot, work, do, waiting):
+def story_from_url(url, category, posted):
+    """Rebuild a story from a link, e.g. to post it again. Text comes from our earlier post if there is one."""
+    key = url.split("?")[0].rstrip("/")
+    title, summary = "", ""
+    for m in posted:
+        cap = m.get("caption") or ""
+        if key in cap:
+            parts = [p.strip() for p in cap.split("\n\n")]
+            title = parts[0].replace("📰", "").strip()
+            summary = parts[1] if len(parts) > 1 else ""
+            print(f"[repost] text from our post {m.get('permalink')}")
+            break
+    if not title:
+        title = key.rsplit("/", 1)[-1].replace("-", " ").strip()
+    return {"category": category or "india", "title": title, "url": key, "summary": summary,
+            "outlet": news.outlet(key), "image": "", "time": now()}
+
+
+def make_post(slot, work, do, waiting, url=None, category=None):
     posted = posted_recent()
-    story = news.pick(SLOTS[slot], posted=posted)
+    story = story_from_url(url, category, posted) if url else news.pick(SLOTS[slot], posted=posted)
     if not story:
         print("Not enough fresh news; skipping this slot."); return
     print(f"[pick] {story['category']} | {story['outlet']} | {story['title']}")
@@ -137,9 +155,9 @@ def make_post(slot, work, do, waiting):
         f"➕ Follow {HANDLE} for tech, AI, India and markets news all day, and the day's top 9 stories every evening at 8 PM.",
         " ".join(tags)] if p))
     open(os.path.join(work, "caption.txt"), "w", encoding="utf-8").write(caption + "\n")
-    if wait_for(AT[slot], waiting):
+    if url or wait_for(AT[slot], waiting):
         publish("image", [out], do, caption)
-        if do:
+        if do and not url:  # a repost already had its Short
             trigger_short(story["url"], story["outlet"], headline, story["category"])
 
 
@@ -280,6 +298,8 @@ if __name__ == "__main__":
     ap.add_argument("--no-wait", action="store_true", help="publish now instead of waiting for the slot time")
     ap.add_argument("--no-music", action="store_true")
     ap.add_argument("--out", help="keep the files in this folder (for review)")
+    ap.add_argument("--url", help="post: make the post about this article (e.g. to post a story again)")
+    ap.add_argument("--category", choices=["tech", "ai", "india", "markets", "world"])
     a = ap.parse_args()
     late_ok = False
     if a.kind == "due":
@@ -308,7 +328,7 @@ if __name__ == "__main__":
             if not a.slot:
                 m = now().hour * 60 + now().minute
                 a.slot = min(SLOTS, key=lambda s: abs(m - int(s[:2]) * 60))
-            make_post(a.slot, work, do, waiting)
+            make_post(a.slot, work, do, waiting, a.url, a.category)
         elif a.kind == "carousel":
             make_carousel(work, do, waiting)
         elif a.kind == "reel":

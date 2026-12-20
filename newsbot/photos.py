@@ -23,9 +23,21 @@ UA = {"User-Agent": "DuniyaDaily/1.0 (+https://github.com/Ritesh30588/duniya-dai
 PEOPLE = re.compile(r"\b(man|men|woman|women|person|people|portrait|boy|girl|crowd|face|selfie|model|lady|guy)\b", re.I)
 
 
-def _get(url, headers=None):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **(headers or {})}), timeout=30) as r:
-        return json.load(r)
+def _get(url, headers=None, tries=2):
+    """GET JSON, retrying on errors (Commons sometimes rate-limits or answers with an error)."""
+    import time
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **(headers or {})}), timeout=30) as r:
+                d = json.load(r)
+            if isinstance(d, dict) and d.get("error"):
+                raise ValueError(f"API error: {str(d['error'])[:150]}")
+            return d
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            print(f"[photo] retrying after: {e}")
+            time.sleep(3)
 
 
 def _download(src, dest):
@@ -103,6 +115,32 @@ def article_photo(story, dest):
     return None
 
 
+# Last resort, so a post never goes out without a photo: generic Pexels-licensed photos kept in
+# assets/photos (no logos or faces), picked by category.
+BUNDLED = {"tech": ["phone"], "ai": ["phone"], "markets": ["tanker", "port"],
+           "india": ["port"], "world": ["un", "port"]}
+EXTRA_QUERIES = {"tech": ["data center", "computer chip", "laptop keyboard"],
+                 "ai": ["computer chip", "data center", "circuit board"],
+                 "india": ["Mumbai skyline", "New Delhi", "India Gate", "Indian railways"],
+                 "markets": ["Bombay Stock Exchange", "stock exchange", "container ship"],
+                 "world": ["city skyline", "United Nations"]}
+ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "photos")
+
+
+def bundled(category, dest):
+    import shutil
+    names = [n for n in BUNDLED.get(category, ["port", "un"]) if f"bundled:{n}" not in USED] or \
+        BUNDLED.get(category, ["port"])
+    for n in names:
+        src = os.path.join(ASSETS, f"{n}.jpg")
+        if os.path.exists(src):
+            shutil.copyfile(src, dest)
+            USED.add(f"bundled:{n}")
+            print(f"[photo] using bundled photo {n}.jpg")
+            return dest
+    return None
+
+
 def for_story(story, query, dest, fallback_query=None):
     """The story's own picture if possible, else a free photo.
 
@@ -110,15 +148,17 @@ def for_story(story, query, dest, fallback_query=None):
     got = article_photo(story, dest)
     if got:
         return got
-    got = find(query, dest, fallback_query)
+    got = find(query, dest, fallback_query, *EXTRA_QUERIES.get(story.get("category"), []))
     if got:
         src = "Pixabay" if "pixabay" in got[2] else "Pexels" if "pexels" in got[2] else "Wikimedia Commons"
         return got[0], f"Photo: {src}", got[2], got[1]
+    if bundled(story.get("category"), dest):
+        return dest, "Photo: Pexels", "bundled", "Photo: Pexels"
     return None
 
 
-def find(query, dest, fallback_query=None):
-    for q in [query, fallback_query]:
+def find(query, dest, fallback_query=None, *more):
+    for q in dict.fromkeys([query, fallback_query, *more]):
         if not q:
             continue
         for source in (pixabay, pexels, commons):
@@ -126,6 +166,10 @@ def find(query, dest, fallback_query=None):
                 cands = source(q)
             except Exception as e:
                 print(f"[photo] {source.__name__} '{q}' failed: {e}")
+                continue
+            if not cands:
+                if source is commons or os.environ.get(f"{source.__name__.upper()}_API_KEY"):
+                    print(f"[photo] {source.__name__} '{q}': no results")
                 continue
             fresh = [c for c in cands if c["id"] not in USED]
             good = [c for c in fresh if not PEOPLE.search(c["text"])] or fresh
@@ -139,5 +183,5 @@ def find(query, dest, fallback_query=None):
                 USED.add(c["id"])
                 print(f"[photo] {source.__name__} '{q}': {c['page']}")
                 return dest, c["credit"], c["page"]
-    print("[photo] no photo found; drawing a graphic instead")
+    print("[photo] no photo found online")
     return None

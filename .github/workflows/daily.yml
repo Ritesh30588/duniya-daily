@@ -22,6 +22,15 @@ on:
         type: choice
         options: ["0800", "1100", "1400", "1700"]
         default: "1100"
+      url:
+        description: "Optional (post): article link to post about, e.g. to post a story again"
+        type: string
+        default: ""
+      category:
+        description: "Category for the url post"
+        type: choice
+        options: [india, tech, ai, markets, world]
+        default: india
       dry_run:
         description: "Dry run: make the files (kept 1 day under Artifacts) but post nothing"
         type: boolean
@@ -44,12 +53,16 @@ jobs:
 
       - name: What to make
         id: job
+        env:
+          URL_RAW: ${{ github.event.inputs.url }}
         run: |
+          URL_IN=$(printf '%s' "$URL_RAW" | sed 's/[?#].*//' | tr -cd 'A-Za-z0-9:/._%-')
           if [ "${{ github.event_name }}" = "schedule" ]; then
             echo "args=due" >> $GITHUB_OUTPUT
           else
             a="${{ github.event.inputs.kind }}"
             [ "$a" = "post" ] && a="post --slot ${{ github.event.inputs.slot }}"
+            if [ "$a" != "${a#post}" ] && [ -n "$URL_IN" ]; then a="$a --url $URL_IN --category ${{ github.event.inputs.category }}"; fi
             if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then a="$a --dry-run --out out"; else a="$a --no-wait"; fi
             echo "args=$a" >> $GITHUB_OUTPUT
           fi
