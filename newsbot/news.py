@@ -187,5 +187,5 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, av
 
 def pick(prefer, max_age_hours=None, log=print, items=None, posted=None):
     """Return the best fresh story, preferring category `prefer`, or None."""
-    pool = rank(prefer, max_age_hours, log, items, posted)
-    return pool[0] if pool else None
+    pool = [s for s in rank(prefer, max_age_hours, log, items, posted) if s["category"] != "world"]
+    return pool[0] if pool else None  # world news is only for the 8 PM carousel

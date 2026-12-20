@@ -11,7 +11,7 @@ ai       https://techcrunch.com/category/artificial-intelligence/feed/
 ai       https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
 ai       https://analyticsindiamag.com/feed/
 ai       https://the-decoder.com/feed/
-ai       https://www.artificialintelligence-news.com/feed/
+ai       https://techcrunch.com/tag/ai/feed/
 india    https://www.thehindu.com/news/national/feeder/default.rss
 india    https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms
 india    https://feeds.feedburner.com/ndtvnews-india-news
