@@ -160,14 +160,22 @@ def make_post(slot, work, do, waiting, url=None, category=None):
     out = os.path.join(work, "post.jpg")
     single.draw(card, got[0] if got else None, out, theme)
     headline = text["headline"].replace("[", "").replace("]", "")
-    tags = [t for t in re.findall(r"#\w+", text["tags"]) if t.lower() != "#duniyadaily"][:4] + ["#DuniyaDaily"]
-    caption = fit("\n\n".join(p for p in [
-        f"{headline} 📰", body,
-        f"Source: {story['outlet']}. Original story: {story['url']}",
+    # Like the big news pages: a hook first, the story, a question for the comments, a keyword line for
+    # Instagram search, and a few specific hashtags last. The article link stays (small, near the end):
+    # "already posted" checks read it back from Instagram.
+    question = text.get("question") or "What are your thoughts on this?"
+    keywords = text.get("keywords") or ""
+    hook = text.get("hook") or f"📰 {headline}"
+    tail = "\n\n".join(p for p in [
+        f"💬 {question.rstrip()} 🤔",
+        f"Source: {story['outlet']} · {story['url']}",
         (got[3] + ". " if got and got[3] else "") + ("Written with AI assistance from the source article." if text["ai"]
                                          else "Text from the outlet's summary."),
-        f"➕ Follow {HANDLE} for tech, AI, India and markets news all day, and the day's top 9 stories every evening at 8 PM.",
-        " ".join(tags)] if p))
+        f"➕ Follow {HANDLE} for daily tech, AI, India and markets news.",
+        f"[{keywords}]" if keywords else "",
+        text["tags"]] if p)
+    # Trim the story, never the tags at the end.
+    caption = f"{hook}\n\n{fit(body, 2200 - len(hook) - len(tail) - 4)}\n\n{tail}"
     open(os.path.join(work, "caption.txt"), "w", encoding="utf-8").write(caption + "\n")
     if url or wait_for(AT[slot], waiting):
         publish("image", [out], do, caption)

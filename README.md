@@ -136,8 +136,8 @@ becomes the cover. With fewer than 8 usable stories there is no carousel that da
 ### Writing
 
 With `GROQ_API_KEY`, `newsbot/writer.py` reads the full article and asks the free model (`openai/gpt-oss-120b`;
-change it with the `GROQ_MODEL` variable) for a kicker, headline, summary, caption text, photo search words and 4
-hashtags. An answer with a number that isn't in the article is rejected and the model is asked once more; if that
+change it with the `GROQ_MODEL` variable) for a kicker, headline, summary, caption text, photo search words, a hook line, a
+question for the comments, search keywords and 3 story-specific hashtags. An answer with a number that isn't in the article is rejected and the model is asked once more; if that
 fails too, the outlet's feed text is used. Paywalled pages aren't read. The AI isn't a human editor and can still get
 things wrong, so look at the posts now and then; every image post's caption links the original article.
 
@@ -252,7 +252,8 @@ python scripts/run.py stories --dry-run --out out/stories           # needs IG_A
 - Sources named on every slide and post; stories from several outlets preferred.
 - Each story's own picture, credited to the outlet; otherwise free-licence photos, CC ones credited.
 - Neutral wording, no opinions, no investment advice.
-- At most 5 hashtags per post (Instagram's limit).
+- At most 4 hashtags per post: up to 3 specific to the story (names, companies, places, events) plus #DuniyaDaily; generic tags like #News or #India are dropped.
+- Captions start with a hook line, end with a question for the comments, and carry a [keyword line] for Instagram search.
 - AI-assisted, stated in every caption.
 
 ## Credits and licences
