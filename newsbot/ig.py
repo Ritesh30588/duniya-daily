@@ -74,9 +74,13 @@ def _publish(cid):
 
 
 def check_caption(caption):
-    if caption.count("#") > 5:
-        raise SystemExit("The caption has more than 5 hashtags; Instagram allows 5.")
-    return caption[:2200]
+    """Instagram allows 5 hashtags: keep the last line's tags and turn any others into plain words."""
+    import re
+    lines = caption.rstrip().split("\n")
+    body = re.sub(r"(?<![\w/])#(\w+)", r"\1", "\n".join(lines[:-1]))
+    tags = re.findall(r"#\w+", lines[-1])[:5]
+    last = " ".join(tags) if tags else re.sub(r"(?<![\w/])#(\w+)", r"\1", lines[-1])
+    return (body + "\n" + last if body else last)[:2200]
 
 
 def image(url, caption):
