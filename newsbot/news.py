@@ -83,7 +83,10 @@ def outlet(url):
              "cnbc.com": "CNBC", "bbci.co.uk": "BBC", "bbc.co.uk": "BBC", "bbc.com": "BBC",
              "economictimes.indiatimes.com": "Economic Times", "analyticsindiamag.com": "Analytics India Mag",
              "venturebeat.com": "VentureBeat", "thehindu.com": "The Hindu", "indianexpress.com": "Indian Express",
-             "livemint.com": "Mint", "business-standard.com": "Business Standard"}
+             "livemint.com": "Mint", "business-standard.com": "Business Standard",
+             "timesofindia.indiatimes.com": "Times of India", "the-decoder.com": "The Decoder",
+             "aljazeera.com": "Al Jazeera", "ndtv.com": "NDTV", "moneycontrol.com": "Moneycontrol",
+             "artificialintelligence-news.com": "AI News", "reuters.com": "Reuters"}
     for k, v in names.items():
         if host.endswith(k):
             return v
