@@ -18,7 +18,7 @@ Openverse and Wikimedia Commons for music) and the official Instagram API. No Cl
 
 ```mermaid
 flowchart TD
-    A["GitHub Actions, every 15 minutes (daily.yml)<br/>what is due now and not yet on Instagram?<br/>8, 11, 2, 5 posts · 8 PM carousel · 9:30 PM Reel · 10 AM Stories"] --> Z0["Delete any temporary media<br/>left by an earlier run"]
+    A["GitHub Actions keep run, checks every 5 minutes (daily.yml)<br/>what is due now and not yet on Instagram?<br/>8, 11, 2, 5 posts · 8 PM carousel · 9:30 PM Reel · 10 AM Stories"] --> Z0["Delete any temporary media<br/>left by an earlier run"]
     Z0 --> IG["Read the account's recent posts<br/>from Instagram"]
     IG --> S{"Which job?"}
 
@@ -81,8 +81,9 @@ flowchart TD
 | 8:00 PM | Carousel: cover + 9 stories (the run starts at about 7:40 PM to prepare it) |
 | 9:30 PM | Reel from the carousel's cover and first 4 stories |
 
-GitHub starts scheduled runs late, sometimes by hours, or skips them. So the workflow runs every 15 minutes and works
-out what is due from the time of day and what is already on Instagram: a run that starts up to 25 minutes early waits
+GitHub starts scheduled runs late, sometimes by hours, or skips them (on 20 December no scheduled run started for
+over 3 hours). So one "keep" run stays up for about 5 hours, checks every 5 minutes, and then starts the next keep run
+itself; the 15-minute cron only restarts this chain if it ever breaks. Each check works out what is due from the time of day and what is already on Instagram: a run that starts up to 25 minutes early waits
 for the slot, and a missed slot is still posted up to 2 hours late (Stories 4 hours), then skipped. A slot is also
 skipped if there isn't enough fresh news: 1 story for a post, 8 for the carousel.
 

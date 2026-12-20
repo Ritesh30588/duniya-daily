@@ -86,7 +86,8 @@ def outlet(url):
              "livemint.com": "Mint", "business-standard.com": "Business Standard",
              "timesofindia.indiatimes.com": "Times of India", "the-decoder.com": "The Decoder",
              "aljazeera.com": "Al Jazeera", "ndtv.com": "NDTV", "moneycontrol.com": "Moneycontrol",
-             "artificialintelligence-news.com": "AI News", "reuters.com": "Reuters"}
+             "artificialintelligence-news.com": "AI News", "reuters.com": "Reuters",
+             "thequint.com": "The Quint", "trak.in": "Trak.in"}
     for k, v in names.items():
         if host.endswith(k):
             return v

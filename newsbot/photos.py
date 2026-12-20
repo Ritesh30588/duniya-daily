@@ -40,8 +40,14 @@ def _get(url, headers=None, tries=2):
             time.sleep(3)
 
 
-def _download(src, dest):
-    with urllib.request.urlopen(urllib.request.Request(src, headers=UA), timeout=60) as r:
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/131.0 Safari/537.36", "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"}
+
+
+def _download(src, dest, referer=None):
+    # News sites' image servers often refuse bot user agents or requests without their own site as referer.
+    headers = {**BROWSER, "Referer": referer} if referer else UA
+    with urllib.request.urlopen(urllib.request.Request(src, headers=headers), timeout=60) as r:
         data = r.read()
     if len(data) < 20_000:
         raise ValueError("image too small")
@@ -90,16 +96,40 @@ def pexels(q):
             for p in d.get("photos", [])]
 
 
+def _other_pictures(story):
+    """Pictures of the same story from other outlets (their feed picture, else their page's og:image)."""
+    from newsbot.writer import og_image
+    for o in story.get("others", [])[:4]:
+        src = o.get("image")
+        if not src:
+            try:
+                req = urllib.request.Request(o["url"], headers=BROWSER)
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    src = og_image(r.read(400_000).decode("utf-8", "ignore"))
+            except Exception as e:
+                print(f"[photo] {o['outlet']} page not readable: {e}")
+                continue
+        if src:
+            yield src, o["outlet"], o["url"]
+
+
 def article_photo(story, dest):
+    """The story's own news picture; if the outlet blocks us, the same story's picture from another outlet."""
     if os.environ.get("ARTICLE_PHOTOS", "true").lower() == "false":
         return None
     from newsbot.writer import PAGE_IMAGE
     from PIL import Image
-    for src in (PAGE_IMAGE.get(story["url"]), story.get("image")):
+
+    def candidates():
+        yield PAGE_IMAGE.get(story["url"]), story["outlet"], story["url"]
+        yield story.get("image"), story["outlet"], story["url"]
+        yield from _other_pictures(story)
+
+    for src, outlet, page in candidates():
         if not src or src in USED or re.search(r"(?i)logo|placeholder|default|icon|avatar|sprite", src):
             continue
         try:
-            _download(src, dest)
+            _download(src, dest, re.sub(r"^(https?://[^/]+).*", r"\1/", page))
             with Image.open(dest) as im:
                 w, h = im.size
                 if w < 700 or w < h * 0.9:
@@ -107,11 +137,11 @@ def article_photo(story, dest):
                 if im.mode != "RGB":
                     im.convert("RGB").save(dest, "JPEG", quality=92)
         except Exception as e:
-            print(f"[photo] article picture not usable: {e}")
+            print(f"[photo] {outlet} picture not usable: {e}")
             continue
         USED.add(src)
-        print(f"[photo] article picture from {story['outlet']}: {src[:100]}")
-        return dest, f"Photo: {story['outlet']}", src, f"Photo: {story['outlet']}"
+        print(f"[photo] news picture from {outlet}: {src[:100]}")
+        return dest, f"Photo: {outlet}", src, f"Photo: {outlet}"
     return None
 
 
