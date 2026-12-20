@@ -14,6 +14,9 @@ There is no approval step, and nothing is stored: each run makes its post, publi
 away. It runs on GitHub Actions with free services (Groq for the writing, Pixabay and Wikimedia Commons for photos,
 Openverse and Wikimedia Commons for music) and the official Instagram API. No Claude subscription, phone, server or database is needed.
 
+Each image post, and the carousel's lead story, also becomes a YouTube Short on [@theduniyadaily-f2w](https://www.youtube.com/@theduniyadaily-f2w), made by
+[duniya-daily-youtube](https://github.com/Ritesh30588/duniya-daily-youtube).
+
 ## Flow
 
 ```mermaid
