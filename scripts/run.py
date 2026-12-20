@@ -65,7 +65,7 @@ def fit(text, limit=2200):
 def publish(kind, files, do, *args):
     """Host the images for a few minutes, publish, delete the hosted copies."""
     if not do:
-        print(f"Dry run: {kind} not posted.")
+        print(f"Dry run: {kind} not posted. Caption:\n{args[-1] if args else ''}")
         return
     from newsbot.hosting import TempHost
     with TempHost([f for f in files if f.endswith(".jpg")]) as host:
