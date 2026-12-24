@@ -18,7 +18,7 @@ FILLER_TITLE = re.compile(
     r"how to|how-to|guide to|tips|explained:|what is|what are|why you should|should you|quiz|podcast|newsletter|"
     r"live updates|live blog|liveblog|as it happened|opinion|column|editorial|horoscope|wordle|crossword|"
     r"stocks to buy|stocks to watch|buy or sell|target price|multibagger|i tried|i used|my \w+|we tested|"
-    r"sponsored|partner content|photos:|in pictures|watch:|video:)\b|\?$", re.I)
+    r"news wrap|morning wrap|evening wrap|news digest|top headlines|sponsored|partner content|photos:|in pictures|watch:|video:)\b|\?$", re.I)
 NEWS_TOPICS = re.compile(
     r"\b(launch|launches|unveil|announce|ai|artificial intelligence|openai|anthropic|gemini|nvidia|microsoft|"
     r"salesforce|google|apple|meta|amazon|chip|semiconductor|acquire|acquisition|merger|funding|raises|ipo|"

@@ -45,7 +45,7 @@ If the story is about what a named person said, name that person in the headline
 Return JSON with these keys:
 "kicker": 3-5 words, UPPERCASE, a short hook that makes a reader feel something or get curious, true to the article (e.g. "FARMER REFUSES TO SELL", "41 ELEPHANTS FOUND DEAD", "AI PRICE WAR BEGINS"). Not a dull label like "TRADE UPDATE", no insult, nothing against a religion or community.
 "headline": 9-14 words, Title Case, a complete statement (never cut off, never ending with a bare year). Put the key number or name in [square brackets] (shown in orange), at most 2 bracketed parts.
-"sub": one sentence, at most 18 words: context or why it matters for India.
+"sub": one sentence, at most 18 words: the most interesting extra fact from the article. Mention India only if the article does.
 "body": 3-5 short plain-text paragraphs (max 900 characters total) telling the full story for the caption.
 "photo_query": 2-4 words for a generic stock photo (a place, object or scene; never a person's name, never a logo).
 "hook": the caption's first line, at most 14 words, starting with 1 or 2 fitting emojis, written to make a reader stop scrolling (e.g. "🤖⚡ OpenAI just made its fastest model free for everyone"). Factual, no clickbait, no question.
