@@ -40,6 +40,7 @@ CATEGORY_WORDS["people"] = re.compile(
     r"\b(man|woman|men|women|boy|girl|student|students|teacher|farmer|farmers|mother|father|son|daughter|couple|"
     r"family|families|village|villagers|villager|driver|worker|workers|vendor|doctor|nurse|soldier|jawan|constable|"
     r"passenger|passengers|commuter|commuters|resident|residents|neighbours|techie|engineer|labourer|widow|orphan|"
+    r"he|she|his|her|parents|kids|girls|boys|children|school|schools|grandmother|grandfather|"
     r"\d+-year-old|rescued|rescues|saves|saved|helps|honest|viral|topper|upsc|neet|jee|traffic|pothole|potholes)\b", re.I)
 CATEGORY_WORDS["wonder"] = re.compile(
     r"\b(animal|animals|wildlife|elephant|elephants|tiger|tigers|lion|lions|leopard|cheetah|cheetahs|bear|bears|"
@@ -56,6 +57,15 @@ NOT_SPECIAL = re.compile(
     r"lynch\w*|behead\w*|hindus?|muslims?|christians?|sikhs?|islam\w*|sanatan\w*|conversion|love jihad|mosque|masjid|"
     r"mandir|blasphemy|caste|dalit|terror\w*|unverified|unconfirmed|rumou?rs?|claims? viral|bjp|congress|aap|tmc|polls?|"
     r"election|elections)\b", re.I)
+# Heart-warming, surprising or brave stories beat routine city notices in the people slot.
+MOVING = re.compile(
+    r"\b(rescue[sd]?|saves?|saved|helps?|helped|honest|returns?|returned|built|builds|turns?|turned|walks?|walked|"
+    r"quits?|refuses|refused|dream|dreams|changing|lives|losing|lost|gives?|gave|earns?|earning|first|youngest|oldest|"
+    r"alone|bravery|brave|kindness|surprises?|reunited?|reunites|teaching|teaches|inspir\w*)\b", re.I)
+ROUTINE = re.compile(
+    r"\b(association|hc|high court|supreme court|court|minister|imprisonment|jail|arrested|accused|held|booked|police|"
+    r"murder|killed|kills|dies|dead|protest\w*|demands?|scheme|govt|government|collector|collectorate|inadequate|"
+    r"wrap|fir|probe|petition)\b", re.I)
 # A named person's statement: these start conversations, so they rank a little higher.
 STATEMENT = re.compile(r"\b(says|said|warns|calls|urges|vows|slams|responds|reacts|admits|reveals|tells)\b|[A-Z]\w+: ['‘\"“]")
 WORD = re.compile(r"[a-z0-9]+")
@@ -219,6 +229,8 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, av
                        + (2 if NEWS_TOPICS.search(it["title"]) else 0) + max(0, 6 - age_h / 3)
                        + (1 if len(it["summary"]) > 200 else 0)
                        + (2 if STATEMENT.search(it["title"]) else 0))
+        if it["category"] == "people":
+            it["score"] += (4 if MOVING.search(it["title"]) else 0) - (6 if ROUTINE.search(it["title"]) else 0)
     # In their own slot, a people or wonder story always comes before the usual news.
     pool.sort(key=lambda x: (prefer in SPECIAL and x["category"] != prefer, -x["score"]))
     for it in pool[:5]:

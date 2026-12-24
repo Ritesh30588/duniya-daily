@@ -146,16 +146,20 @@ def story_from_url(url, category, posted):
 
 def choose_story(slot, posted):
     """The best story for the slot whose finished text doesn't repeat a recent post: (story, text)."""
-    used = news.used_titles(posted)
-    for story in news.candidates(SLOTS[slot], posted=posted)[:4]:
+    used, thin = news.used_titles(posted), None
+    for story in news.candidates(SLOTS[slot], posted=posted)[:5]:
         print(f"[pick] {story['category']} | {story['outlet']} | {story['title']}")
         text = writer.write(story)
         headline = text["headline"].replace("[", "").replace("]", "")
         if any(news.similar(headline, u, 0.6) for u in used):
             print("[repeat] already posted in the last 3 days; trying the next story")
             continue
+        if not text["ai"] and len(text["body"]) < 200:  # e.g. a paywalled page with a one-line feed summary
+            print("[thin] too little text for a post; trying the next story")
+            thin = thin or (story, text)
+            continue
         return story, text
-    return None, None
+    return thin or (None, None)
 
 
 def make_post(slot, work, do, waiting, url=None, category=None):
@@ -173,6 +177,7 @@ def make_post(slot, work, do, waiting, url=None, category=None):
     today = now().date()
     done_today = sum(1 for m in posted if m.get("media_type") == "IMAGE" and m["time"].astimezone(IST).date() == today)
     theme = "light" if done_today % 2 == 0 else "dark"
+    print(f"[card] {text['kicker']} | {text['headline']} | {text['sub']}")
     body, sub = text["body"].strip(), text["sub"].strip()
     card = {"kicker": text["kicker"], "tag": LABEL.get(story["category"], "NEWS"), "headline": text["headline"],
             "sub": sub, "source": story["outlet"], "read_more": len(body) > len(sub) + 120,
@@ -206,7 +211,7 @@ def make_post(slot, work, do, waiting, url=None, category=None):
 
 def make_carousel(work, do, waiting):
     posted = posted_recent()
-    if any(m.get("media_type") == "CAROUSEL_ALBUM" and m["time"].astimezone(IST).date() == now().date() for m in posted):
+    if do and any(m.get("media_type") == "CAROUSEL_ALBUM" and m["time"].astimezone(IST).date() == now().date() for m in posted):
         print("Today's carousel is already posted."); return
     slides, caption, stories = carousel.build(work, now().date().isoformat(), posted=posted)
     if wait_for(AT["carousel"], waiting):
