@@ -5,7 +5,7 @@ India and global markets news, **fully automatically**. Every day (IST):
 
 - **6 image posts** at 10:00 AM, 11:30 AM, 1:00 PM, 2:30 PM, 4:00 PM and 6:00 PM.
 - **The 8 PM carousel**: the day's top 9 stories on 10 slides.
-- **Stories** just after 10:00 AM: yesterday's image posts and carousel cover.
+- **Stories** just after 10:00 AM: yesterday's image posts. The carousel's Story is shared by hand.
 
 That is 7 tiles a day. The Reel is no longer posted on schedule; it can still be made by hand from the Actions tab.
 
@@ -72,7 +72,7 @@ flowchart TD
 
 | Time | What is published |
 | --- | --- |
-| 10:00 AM | Image post (prefers markets news), then yesterday's image posts + carousel cover as Stories (normally 7) |
+| 10:00 AM | Image post (prefers markets news), then yesterday's image posts as Stories (normally 6) |
 | 11:30 AM | Image post (prefers tech) |
 | 1:00 PM | Image post (animals, nature, history or science) |
 | 2:30 PM | Image post (prefers AI) |
@@ -166,7 +166,7 @@ copyright claims are still possible. The video is uploaded straight to Instagram
 
 ### Stories
 
-At 10 AM, yesterday's image posts and the carousel's cover are downloaded from Instagram, placed on a navy background
+At 10 AM, yesterday's image posts are downloaded from Instagram, placed on a navy background
 with a line above, and shared as Stories, oldest first. Tapping a Story doesn't open the post: Instagram's API has
 no link sticker, so a button names the profile and the account is mentioned there.
 

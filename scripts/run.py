@@ -3,7 +3,7 @@
   python scripts/run.py post --slot 1000    # image post (slots 1000, 1130, 1300, 1430, 1600, 1800)
   python scripts/run.py carousel            # the 8 PM carousel (9 stories)
   python scripts/run.py reel                # 30-second Reel from today's carousel (by hand only, not in the schedule)
-  python scripts/run.py stories             # yesterday's posts as Stories
+  python scripts/run.py stories             # yesterday's image posts as Stories
   add --dry-run to make the files without posting, --out DIR to keep them there
 
 Each run works in a temporary folder. To publish, the images get a temporary public link
@@ -295,12 +295,8 @@ def make_stories(work, do, waiting):
     for m in sorted(posted, key=lambda m: m["time"]):
         if m["time"].astimezone(IST).date() != y:
             continue
-        if m.get("media_type") == "IMAGE":
+        if m.get("media_type") == "IMAGE":  # the carousel's Story is shared by hand in the app
             srcs.append((m["media_url"], "IN CASE YOU MISSED IT"))
-        elif m.get("media_type") == "CAROUSEL_ALBUM":
-            first = (m.get("children", {}).get("data") or [{}])[0].get("media_url") or m.get("media_url")
-            if first:
-                srcs.append((first, "9 STORIES YOU MISSED YESTERDAY"))
     if not srcs:
         print("Nothing was posted yesterday; no Stories."); return
     files = []
@@ -351,7 +347,10 @@ def due():
     and this decides what is due: the job whose time window we are in and that isn't on Instagram yet."""
     posted = posted_recent(1)
     try:
-        stories_live = bool(ig.api("GET", f"{ig.user()}/stories", fields="id,timestamp").get("data"))
+        # Only Stories from this morning's slot count: one shared by hand last evening is still live at 10:00.
+        since = at_today("09:55")
+        stories_live = any(dt.datetime.strptime(s["timestamp"], "%Y-%m-%dT%H:%M:%S%z") >= since for s in
+                           ig.api("GET", f"{ig.user()}/stories", fields="id,timestamp").get("data", []))
     except SystemExit:
         stories_live = False
     for kind, slot, hhmm, early, late in PLAN:
