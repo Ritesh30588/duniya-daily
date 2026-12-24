@@ -296,7 +296,7 @@ def make_stories(work, do, waiting):
         if m["time"].astimezone(IST).date() != y:
             continue
         if m.get("media_type") == "IMAGE":
-            srcs.append((m["media_url"], "DID YOU MISS THIS?"))
+            srcs.append((m["media_url"], "IN CASE YOU MISSED IT"))
         elif m.get("media_type") == "CAROUSEL_ALBUM":
             first = (m.get("children", {}).get("data") or [{}])[0].get("media_url") or m.get("media_url")
             if first:
