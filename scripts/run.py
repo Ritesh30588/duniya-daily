@@ -296,11 +296,11 @@ def make_stories(work, do, waiting):
         if m["time"].astimezone(IST).date() != y:
             continue
         if m.get("media_type") == "IMAGE":
-            srcs.append((m["media_url"], "YESTERDAY'S NEWS"))
+            srcs.append((m["media_url"], "DID YOU MISS THIS?"))
         elif m.get("media_type") == "CAROUSEL_ALBUM":
             first = (m.get("children", {}).get("data") or [{}])[0].get("media_url") or m.get("media_url")
             if first:
-                srcs.append((first, "YESTERDAY'S TOP 9 STORIES"))
+                srcs.append((first, "9 STORIES YOU MISSED YESTERDAY"))
     if not srcs:
         print("Nothing was posted yesterday; no Stories."); return
     files = []
