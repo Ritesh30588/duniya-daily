@@ -2,13 +2,13 @@
 name: Duniya Daily
 
 # Everything posts by itself; nothing is stored. Times are IST. A run that starts early waits for
-# the slot; a slot is still posted up to 2 hours late (Stories 4 hours), then skipped.
+# the slot; a slot is still posted about an hour late (carousel 2 hours, Stories 4 hours), then skipped.
 # Nothing is posted until the repository variable PUBLISH_ENABLED is "true".
 on:
   schedule:
     # GitHub often starts scheduled runs late or skips them, so this runs every 15 minutes and
     # scripts/run.py works out what is due (and not yet on Instagram) from the time of day:
-    # 8:00, 11:00, 2:00, 5:00 image posts · 10:00 Stories · 8:00 PM carousel · 9:30 PM Reel.
+    # 10:00, 11:30, 1:00, 2:30, 4:00, 6:00 image posts · Stories after the 10:00 post · 8:00 PM carousel.
     # Backup only: a long "keep" run (below) does the real work and starts the next one itself.
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
@@ -21,8 +21,8 @@ on:
       slot:
         description: "Image post slot (for post)"
         type: choice
-        options: ["0800", "1100", "1400", "1700"]
-        default: "1100"
+        options: ["1000", "1130", "1300", "1430", "1600", "1800"]
+        default: "1300"
       url:
         description: "Optional (post): article link to post about, e.g. to post a story again"
         type: string

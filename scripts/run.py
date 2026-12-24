@@ -1,8 +1,8 @@
 """Make one post and publish it straight to Instagram. Nothing is saved anywhere.
 
-  python scripts/run.py post --slot 0800    # image post (slots 0800, 1100, 1400, 1700)
+  python scripts/run.py post --slot 1000    # image post (slots 1000, 1130, 1300, 1430, 1600, 1800)
   python scripts/run.py carousel            # the 8 PM carousel (9 stories)
-  python scripts/run.py reel                # 30-second Reel from today's carousel on Instagram
+  python scripts/run.py reel                # 30-second Reel from today's carousel (by hand only, not in the schedule)
   python scripts/run.py stories             # yesterday's posts as Stories
   add --dry-run to make the files without posting, --out DIR to keep them there
 
@@ -11,7 +11,7 @@ Each run works in a temporary folder. To publish, the images get a temporary pub
 are read from the Instagram account itself, so no history is kept.
 Posting needs PUBLISH_ENABLED=true; otherwise every run is a dry run.
 """
-import argparse, datetime as dt, json, os, re, shutil, sys, tempfile, time, urllib.request
+import argparse, datetime as dt, io, json, os, re, shutil, sys, tempfile, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -20,8 +20,10 @@ from newsbot import news, writer, photos, single, carousel, ig  # noqa: E402
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 HANDLE = "@theduniyadaily"
-SLOTS = {"0800": "markets", "1100": "wonder", "1400": "ai", "1700": "people"}   # preferred news per slot
-AT = {"0800": "08:00", "1100": "11:00", "1400": "14:00", "1700": "17:00",
+SLOTS = {"1000": "markets", "1130": "tech", "1300": "wonder", "1430": "ai", "1600": "people",
+         "1800": "india"}   # preferred news per slot
+NO_SHORT = ("1130", "1430")  # no YouTube Short for these, to stay inside YouTube's daily upload limit
+AT = {"1000": "10:00", "1130": "11:30", "1300": "13:00", "1430": "14:30", "1600": "16:00", "1800": "18:00",
       "carousel": "20:00", "reel": "21:30", "stories": "10:00"}
 LABEL = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS", "world": "WORLD",
          "people": "PEOPLE", "wonder": "WONDER"}
@@ -144,6 +146,29 @@ def story_from_url(url, category, posted):
             "outlet": news.outlet(key), "image": image, "time": now()}
 
 
+def next_theme(posted):
+    """The opposite of the newest tile on the profile, so the grid stays a checkerboard whatever was posted last.
+
+    Reads the bottom-left corner of that tile: cream or white is "light", navy is "dark"."""
+    if not posted:
+        return "light"
+    last = max(posted, key=lambda m: m["time"])
+    if last.get("media_product_type") == "REELS" or last.get("media_type") == "VIDEO":
+        return "light"  # Reel covers are navy
+    url = ((last.get("children", {}).get("data") or [{}])[0].get("media_url")) or last.get("media_url")
+    try:
+        from PIL import Image
+        with urllib.request.urlopen(url, timeout=60) as r:
+            im = Image.open(io.BytesIO(r.read())).convert("L")
+        light = im.getpixel((8, im.height - 8)) > 127
+    except Exception as e:
+        print(f"[theme] could not read the last tile: {e}")
+        today = now().date()
+        light = sum(1 for m in posted if m["time"].astimezone(IST).date() == today) % 2 == 1
+    print(f"[theme] last tile is {'light' if light else 'dark'}")
+    return "dark" if light else "light"
+
+
 def choose_story(slot, posted):
     """The best story for the slot whose finished text doesn't repeat a recent post: (story, text)."""
     used, thin = news.used_titles(posted), None
@@ -174,9 +199,7 @@ def make_post(slot, work, do, waiting, url=None, category=None):
         print("Not enough fresh news; skipping this slot."); return
     got = photos.for_story(story, text["photo_query"], os.path.join(work, "photo.jpg"),
                            writer.CATEGORY_PHOTO.get(story["category"]))
-    today = now().date()
-    done_today = sum(1 for m in posted if m.get("media_type") == "IMAGE" and m["time"].astimezone(IST).date() == today)
-    theme = "light" if done_today % 2 == 0 else "dark"
+    theme = next_theme(posted)
     print(f"[card] {text['kicker']} | {text['headline']} | {text['sub']}")
     body, sub = text["body"].strip(), text["sub"].strip()
     card = {"kicker": text["kicker"], "tag": LABEL.get(story["category"], "NEWS"), "headline": text["headline"],
@@ -204,7 +227,7 @@ def make_post(slot, work, do, waiting, url=None, category=None):
     open(os.path.join(work, "caption.txt"), "w", encoding="utf-8").write(caption + "\n")
     if url or wait_for(AT[slot], waiting):
         publish("image", [out], do, caption)
-        if do and not url:  # a repost already had its Short
+        if do and not url and slot not in NO_SHORT:  # a repost already had its Short
             trigger_short(story["url"], story["outlet"], headline,
                           SHORT_CATEGORY.get(story["category"], story["category"]))
 
@@ -213,7 +236,8 @@ def make_carousel(work, do, waiting):
     posted = posted_recent()
     if do and any(m.get("media_type") == "CAROUSEL_ALBUM" and m["time"].astimezone(IST).date() == now().date() for m in posted):
         print("Today's carousel is already posted."); return
-    slides, caption, stories = carousel.build(work, now().date().isoformat(), posted=posted)
+    slides, caption, stories = carousel.build(work, now().date().isoformat(), posted=posted,
+                                              theme=next_theme(posted))
     if wait_for(AT["carousel"], waiting):
         publish("carousel", slides, do, caption)
         if do:
@@ -291,9 +315,10 @@ def make_stories(work, do, waiting):
 
 # What runs when (IST), how early a run may start preparing, and how late it may still post.
 PLAN = [  # (kind, slot, time, minutes early, minutes late)
-    ("post", "0800", "08:00", 25, 120), ("stories", None, "10:00", 25, 240), ("post", "1100", "11:00", 25, 120),
-    ("post", "1400", "14:00", 25, 120), ("post", "1700", "17:00", 25, 120), ("carousel", None, "20:00", 30, 120),
-    ("reel", None, "21:30", 25, 120),
+    # A late post stops before the next slot's preparation starts. Stories follow the 10:00 post.
+    ("post", "1000", "10:00", 25, 60), ("stories", None, "10:00", 0, 240), ("post", "1130", "11:30", 25, 60),
+    ("post", "1300", "13:00", 25, 60), ("post", "1430", "14:30", 25, 60), ("post", "1600", "16:00", 25, 85),
+    ("post", "1800", "18:00", 25, 85), ("carousel", None, "20:00", 30, 120),
 ]
 
 
@@ -375,7 +400,7 @@ if __name__ == "__main__":
         if a.kind == "post":
             if not a.slot:
                 m = now().hour * 60 + now().minute
-                a.slot = min(SLOTS, key=lambda s: abs(m - int(s[:2]) * 60))
+                a.slot = min(SLOTS, key=lambda s: abs(m - int(s[:2]) * 60 - int(s[2:])))
             make_post(a.slot, work, do, waiting, a.url, a.category)
         elif a.kind == "carousel":
             make_carousel(work, do, waiting)

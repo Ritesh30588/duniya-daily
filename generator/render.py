@@ -180,8 +180,10 @@ CIRCLES = [(200, 235, 120), (860, 265, 150), (185, 515, 112), (870, 640, 135), (
 
 def cover_slide(post, img_dir, out):
     cv = post["cover"]
+    dark = cv.get("theme") == "dark"  # alternates with the tile before it on the profile grid
+    bg, title, accent, muted = (NAVY, WHITE, AMBER, (0.72, 0.75, 0.82)) if dark else (WHITE, NAVY, ORANGE, GREY)
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
-    c.set_source_rgb(*WHITE); c.paint(); header(c)
+    c.set_source_rgb(*bg); c.paint(); header(c)
     iy, ih = 96, 830
     c.set_source_surface(cover_surface(f"{img_dir}/{cv['background']}.jpg", W, ih), 0, iy); c.paint()
     g = cairo.LinearGradient(0, iy, 0, iy + ih)
@@ -196,15 +198,15 @@ def cover_slide(post, img_dir, out):
     y0 = iy + ih + 70
     yy, mm, dd = post["date"].split("-")
     k = f"{int(dd)} {MONTHS[int(mm) - 1]} {yy}  \u00b7  {len(post['stories'])} STORIES  \u00b7  TECH \u00b7 AI \u00b7 INDIA \u00b7 MARKETS"
-    font(c, 26); c.set_source_rgb(*GREY); c.move_to((W - c.text_extents(k)[4]) / 2, y0); c.show_text(k)
+    font(c, 26); c.set_source_rgb(*muted); c.move_to((W - c.text_extents(k)[4]) / 2, y0); c.show_text(k)
     font(c, 80); t1 = "WHAT'S HAPPENING"; f = min(1, (W - 110) / c.text_extents(t1)[4]); font(c, 80 * f)
-    c.set_source_rgb(*NAVY); c.move_to((W - c.text_extents(t1)[4]) / 2, y0 + 96); c.show_text(t1)
+    c.set_source_rgb(*title); c.move_to((W - c.text_extents(t1)[4]) / 2, y0 + 96); c.show_text(t1)
     t2 = "IN THE WORLD"
-    c.set_source_rgb(*ORANGE); c.move_to((W - c.text_extents(t2)[4]) / 2, y0 + 96 + 88 * f); c.show_text(t2)
+    c.set_source_rgb(*accent); c.move_to((W - c.text_extents(t2)[4]) / 2, y0 + 96 + 88 * f); c.show_text(t2)
     font(c, 22, False, "Inter"); t = "AI-assisted \u00b7 photo credits on each slide"
-    c.set_source_rgb(*GREY); c.move_to((W - c.text_extents(t)[4]) / 2, H - 92); c.show_text(t)
-    font(c, 24); c.set_source_rgb(*NAVY); c.move_to(50, H - 40); c.show_text(HANDLE)
-    sw = "SWIPE \u00bb"; c.set_source_rgb(*ORANGE); c.move_to(W - 50 - c.text_extents(sw)[4], H - 40); c.show_text(sw)
+    c.set_source_rgb(*muted); c.move_to((W - c.text_extents(t)[4]) / 2, H - 92); c.show_text(t)
+    font(c, 24); c.set_source_rgb(*title); c.move_to(50, H - 40); c.show_text(HANDLE)
+    sw = "SWIPE \u00bb"; c.set_source_rgb(*accent); c.move_to(W - 50 - c.text_extents(sw)[4], H - 40); c.show_text(sw)
     save(s, out)
 
 

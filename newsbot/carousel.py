@@ -64,7 +64,7 @@ def key_for(story, used):
     return k
 
 
-def build(folder, date, items=None, posted=None):
+def build(folder, date, items=None, posted=None, theme="light"):
     """Returns (slide paths, caption, stories)."""
     img_dir = os.path.join(folder, "img")
     os.makedirs(img_dir, exist_ok=True)
@@ -140,7 +140,7 @@ def build(folder, date, items=None, posted=None):
               "Made with AI assistance.", ""] + ([f"Photos: {'; '.join(credits)}.", ""] if credits else []) + (
               [f"[{keywords}]", ""] if keywords else []) + [" ".join(tags + ["#DuniyaDaily"])]
     post = {"date": date, "built_by": "github-actions", "photos": photos_map,
-            "cover": {"background": lead["key"], "circles": [s["key"] for s in stories[1:7]]},
+            "cover": {"theme": theme, "background": lead["key"], "circles": [s["key"] for s in stories[1:7]]},
             "stories": [{k: v for k, v in s.items() if k not in ("line", "category", "ai", "keywords", "hook")} for s in stories],
             "caption": "\n".join(lines)}
     path = os.path.join(folder, "post.json")

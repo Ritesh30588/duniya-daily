@@ -5,7 +5,7 @@ review, how-to, question, opinion or live blog, or is already in a post of the l
 "Already used" is read from the account's own recent captions on Instagram, so no history is stored.
 Ranking: freshness, how many outlets carry the same story, the slot's preferred category,
 and topics such as launches, AI, results, deals, regulation, security and markets.
-The people (5 PM) and wonder (11 AM) categories are used only in their own slots.
+The people (4 PM) and wonder (1 PM) categories are used only in their own slots.
 """
 import datetime as dt, email.utils, html, os, re, urllib.request
 import xml.etree.ElementTree as ET

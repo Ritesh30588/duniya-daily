@@ -3,12 +3,11 @@
 Runs the Instagram news account [@theduniyadaily](https://www.instagram.com/theduniyadaily/) on tech, AI,
 India and global markets news, **fully automatically**. Every day (IST):
 
-- **4 image posts** at 8:00 AM, 11:00 AM, 2:00 PM and 5:00 PM.
+- **6 image posts** at 10:00 AM, 11:30 AM, 1:00 PM, 2:30 PM, 4:00 PM and 6:00 PM.
 - **The 8 PM carousel**: the day's top 9 stories on 10 slides.
-- **A 30-second Reel** at 9:30 PM, made from that carousel, with music.
-- **Stories** at 10:00 AM: yesterday's image posts and carousel cover.
+- **Stories** just after 10:00 AM: yesterday's image posts and carousel cover.
 
-That is 6 tiles a day (4 posts, the carousel and the Reel): exactly two rows of the profile grid.
+That is 7 tiles a day. The Reel is no longer posted on schedule; it can still be made by hand from the Actions tab.
 
 There is no approval step, and nothing is stored: each run makes its post, publishes it and throws the files
 away. It runs on GitHub Actions with free services (Groq for the writing, Pixabay and Wikimedia Commons for photos,
@@ -18,7 +17,7 @@ Openverse and Wikimedia Commons for music) and the official Instagram API. No Cl
 
 ```mermaid
 flowchart TD
-    A["GitHub Actions keep run, checks every 5 minutes (daily.yml)<br/>what is due now and not yet on Instagram?<br/>8, 11, 2, 5 posts · 8 PM carousel · 9:30 PM Reel · 10 AM Stories"] --> Z0["Delete any temporary media<br/>left by an earlier run"]
+    A["GitHub Actions keep run, checks every 5 minutes (daily.yml)<br/>what is due now and not yet on Instagram?<br/>6 image posts · 8 PM carousel · 10 AM Stories"] --> Z0["Delete any temporary media<br/>left by an earlier run"]
     Z0 --> IG["Read the account's recent posts<br/>from Instagram"]
     IG --> S{"Which job?"}
 
@@ -35,7 +34,7 @@ flowchart TD
     G -- Post --> I["Draw the image<br/>cream or navy tile"]
     G -- Carousel --> K["Draw cover + 9 slides"]
 
-    S -- "9:30 PM Reel" --> R0{"Today's carousel<br/>on Instagram?"}
+    S -- "Reel (by hand only)" --> R0{"Today's carousel<br/>on Instagram?"}
     R0 -- No --> X
     R0 -- Yes --> R1["Download its cover + 4 slides"]
     M["Openverse or Wikimedia Commons<br/>a new free-licence track"] --> R2
@@ -58,13 +57,13 @@ flowchart TD
 
 - **Fully automatic**: no approval and no manual step.
 - **Nothing stored**: no posts, images, history or database are kept. "Already posted" and "yesterday's posts" are read back from Instagram itself.
-- **News mix**: image posts prefer markets (8 AM), nature, history and science (11 AM), AI (2 PM) and everyday people in India (5 PM); the carousel takes 2 tech, 2 AI, 2 India, 2 global markets and 1 world story.
+- **News mix**: image posts prefer markets (10 AM), tech (11:30 AM), nature, history and science (1 PM), AI (2:30 PM), everyday people in India (4 PM) and India news (6 PM); the carousel takes 2 tech, 2 AI, 2 India, 2 global markets and 1 world story.
 - **News filter**: skips deals, gift guides, reviews, how-tos, questions, opinion and live blogs; ranks real news higher, stories carried by several outlets first; never repeats a story from the last 3 days' posts, or the same event twice in one carousel. The people and nature slots also skip unverified viral claims, party politics, and stories on religion, sexual violence or suicide.
 - **Free AI writing** (Groq): reads the full article and writes the headline, summary and caption. Any number, year, date or quote that isn't in the article gets the answer rejected.
 - **The story's own photo on every post and slide**: the picture from the news article, credited on the image ("Photo: Reuters"). If there isn't one, a free photo from Pixabay or Wikimedia Commons.
 - **Longer story in the caption**: the image shows the short version and says "Read more in the caption" when there is more.
-- **Checkerboard grid**: image posts alternate cream and navy; the carousel cover is light, the Reel cover navy.
-- **Reel every night**: 30 seconds, 41 transitions in turn, different free music each time with the artist credited.
+- **Checkerboard grid**: image posts and the carousel cover alternate cream and navy, each the opposite of the newest tile on the profile.
+- **Reel on request** (Actions tab, not scheduled): 30 seconds, 41 transitions in turn, different free music each time with the artist credited.
 - **Morning Stories**: yesterday's posts, styled like posts shared to a Story.
 - **Safety switches**: nothing posts until `PUBLISH_ENABLED=true`; a `PAUSED` file stops everything; each kind can be turned off.
 - **Failure alerts**: a failed run opens a GitHub issue with the log.
@@ -73,18 +72,18 @@ flowchart TD
 
 | Time | What is published |
 | --- | --- |
-| 8:00 AM | Image post (prefers markets news) |
-| 10:00 AM | Yesterday's image posts + carousel cover as Stories (normally 5) |
-| 11:00 AM | Image post (animals, nature, history or science) |
-| 2:00 PM | Image post (prefers AI) |
-| 5:00 PM | Image post (everyday people in India) |
+| 10:00 AM | Image post (prefers markets news), then yesterday's image posts + carousel cover as Stories (normally 7) |
+| 11:30 AM | Image post (prefers tech) |
+| 1:00 PM | Image post (animals, nature, history or science) |
+| 2:30 PM | Image post (prefers AI) |
+| 4:00 PM | Image post (everyday people in India) |
+| 6:00 PM | Image post (prefers India news) |
 | 8:00 PM | Carousel: cover + 9 stories (the run starts at about 7:40 PM to prepare it) |
-| 9:30 PM | Reel from the carousel's cover and first 4 stories |
 
 GitHub starts scheduled runs late, sometimes by hours, or skips them (on 20 December no scheduled run started for
 over 3 hours). So one "keep" run stays up for about 5 hours, checks every 5 minutes, and then starts the next keep run
 itself; the 15-minute cron only restarts this chain if it ever breaks. Each check works out what is due from the time of day and what is already on Instagram: a run that starts up to 25 minutes early waits
-for the slot, and a missed slot is still posted up to 2 hours late (Stories 4 hours), then skipped. A slot is also
+for the slot, and a missed slot is still posted about an hour late (carousel 2 hours, Stories 4 hours), then skipped. A slot is also
 skipped if there isn't enough fresh news: 1 story for a post, 8 for the carousel.
 
 ## Set it up
@@ -152,8 +151,8 @@ that look like they show people. If nothing is found, a navy globe graphic is dr
 **Copyright:** article pictures belong to the publisher or its photo agency (Reuters, AP, Getty...). Reusing them, even
 with a credit, can bring copyright claims, removed posts or account restrictions on Instagram. To use only free photos,
 set the variable `ARTICLE_PHOTOS=false`. `newsbot/single.py` draws the 1080x1350 image post and `generator/render.py` the carousel. The
-first image post of the day is cream, the next navy, and so on; with 6 tiles a day the 3-wide grid forms a
-checkerboard. A skipped slot, posting by hand, deleting or pinning can shift the pattern.
+bot reads the colour of the newest tile on the profile and draws the next one in the opposite colour, so the 3-wide
+grid forms a checkerboard even after a skipped slot. Deleting or pinning a post can still shift the pattern.
 
 ### Reel
 
@@ -223,7 +222,7 @@ Needs Python 3.10+, FFmpeg, and the fonts in `fonts/` installed.
 
 ```bash
 pip install cairocffi pillow
-python scripts/run.py post --slot 1100 --dry-run --out out/post     # files in out/post, nothing posted
+python scripts/run.py post --slot 1300 --dry-run --out out/post     # files in out/post, nothing posted
 python scripts/run.py carousel --dry-run --out out/carousel
 python scripts/run.py reel --dry-run --out out/reel                 # needs IG_ACCESS_TOKEN
 python scripts/run.py stories --dry-run --out out/stories           # needs IG_ACCESS_TOKEN
