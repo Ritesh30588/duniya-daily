@@ -5,6 +5,7 @@ review, how-to, question, opinion or live blog, or is already in a post of the l
 "Already used" is read from the account's own recent captions on Instagram, so no history is stored.
 Ranking: freshness, how many outlets carry the same story, the slot's preferred category,
 and topics such as launches, AI, results, deals, regulation, security and markets.
+The people (5 PM) and wonder (11 AM) categories are used only in their own slots.
 """
 import datetime as dt, email.utils, html, os, re, urllib.request
 import xml.etree.ElementTree as ET
@@ -35,6 +36,28 @@ CATEGORY_WORDS = {
                           r"rupee|dollar|bond|yields|fed|rbi|rate|rates|inflation|ipo|earnings|results|profit|"
                           r"economy|gdp|tariff|trade|wall street|nasdaq|dow|s&p|bitcoin|investors)\b", re.I),
 }
+CATEGORY_WORDS["people"] = re.compile(
+    r"\b(man|woman|men|women|boy|girl|student|students|teacher|farmer|farmers|mother|father|son|daughter|couple|"
+    r"family|families|village|villagers|villager|driver|worker|workers|vendor|doctor|nurse|soldier|jawan|constable|"
+    r"passenger|passengers|commuter|commuters|resident|residents|neighbours|techie|engineer|labourer|widow|orphan|"
+    r"\d+-year-old|rescued|rescues|saves|saved|helps|honest|viral|topper|upsc|neet|jee|traffic|pothole|potholes)\b", re.I)
+CATEGORY_WORDS["wonder"] = re.compile(
+    r"\b(animal|animals|wildlife|elephant|elephants|tiger|tigers|lion|lions|leopard|cheetah|cheetahs|bear|bears|"
+    r"whale|whales|shark|dolphin|bird|birds|snake|dog|dogs|cat|cats|species|dinosaur|dinosaurs|fossil|fossils|"
+    r"skeleton|skeletons|ancient|archaeologist|archaeologists|archaeological|tomb|excavation|\d[\d,]*-year-old|"
+    r"discover|discovers|discovered|discovery|scientists|astronomers|space|nasa|isro|moon|mars|planet|asteroid|comet|"
+    r"telescope|galaxy|ocean|sea|volcano|glacier|forest|river|earth|climate|rare|mystery|mysterious)\b", re.I)
+# Everyday-people and nature/history/science stories fill two slots a day. They come only from
+# their own feeds, and never include unverified viral claims, sexual violence, suicide or religious conflict.
+SPECIAL = ("people", "wonder")
+SPECIAL_MAX_AGE_HOURS = 48
+NOT_SPECIAL = re.compile(
+    r"\b(rape|raped|gang-?rape|molest\w*|sexual\w*|porn\w*|suicide|hangs? (?:self|himself|herself)|communal|riots?|"
+    r"lynch\w*|behead\w*|hindus?|muslims?|christians?|sikhs?|islam\w*|sanatan\w*|conversion|love jihad|mosque|masjid|"
+    r"mandir|blasphemy|caste|dalit|terror\w*|unverified|unconfirmed|rumou?rs?|claims? viral|bjp|congress|aap|tmc|polls?|"
+    r"election|elections)\b", re.I)
+# A named person's statement: these start conversations, so they rank a little higher.
+STATEMENT = re.compile(r"\b(says|said|warns|calls|urges|vows|slams|responds|reacts|admits|reveals|tells)\b|[A-Z]\w+: ['‘\"“]")
 WORD = re.compile(r"[a-z0-9]+")
 STOP = set("a an the of to in on for and or with by from at as is are was were be has have its it this that new "
            "says said after over into up out amid than more will can could may about".split())
@@ -47,6 +70,13 @@ def tokens(text):
 def similar(a, b, cut=0.5):
     ta, tb = tokens(a), tokens(b)
     return bool(ta and tb) and len(ta & tb) / min(len(ta), len(tb)) >= cut
+
+
+def same_story(a, b):
+    """True if two picked stories are the same event, even when the outlets word it differently.
+
+    a, b: lists of headlines for each story (the outlet's title and the headline we wrote)."""
+    return any(similar(x, y, 0.4) for x in a for y in b if x and y)
 
 
 def clean(text):
@@ -87,7 +117,9 @@ def outlet(url):
              "timesofindia.indiatimes.com": "Times of India", "the-decoder.com": "The Decoder",
              "aljazeera.com": "Al Jazeera", "ndtv.com": "NDTV", "moneycontrol.com": "Moneycontrol",
              "artificialintelligence-news.com": "AI News", "reuters.com": "Reuters",
-             "thequint.com": "The Quint", "trak.in": "Trak.in"}
+             "thequint.com": "The Quint", "trak.in": "Trak.in",
+             "thebetterindia.com": "The Better India", "livescience.com": "Live Science",
+             "smithsonianmag.com": "Smithsonian Magazine", "sciencedaily.com": "ScienceDaily"}
     for k, v in names.items():
         if host.endswith(k):
             return v
@@ -158,10 +190,16 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, av
     pool = []
     for it in items:
         why = None
-        if not it["date"] or (now - it["date"]).total_seconds() > max_age * 3600:
+        special = it["category"] in SPECIAL
+        if special and it["category"] != prefer:
+            continue  # only for their own slot
+        limit = max(max_age, SPECIAL_MAX_AGE_HOURS) if special else max_age
+        if not it["date"] or (now - it["date"]).total_seconds() > limit * 3600:
             why = "old or undated"
         elif FILLER_TITLE.search(it["title"]):
             why = "filler"
+        elif special and NOT_SPECIAL.search(it["title"] + " " + it["summary"][:300]):
+            why = "sensitive or unverified"
         elif it["category"] in CATEGORY_WORDS and not CATEGORY_WORDS[it["category"]].search(it["title"]):
             why = f"not really {it['category']}"
         elif it["url"] in " ".join(m.get("caption") or "" for m in posted or []) or \
@@ -179,14 +217,16 @@ def rank(prefer=None, max_age_hours=None, log=print, items=None, posted=None, av
         age_h = (now - it["date"]).total_seconds() / 3600
         it["score"] = (3 * it["coverage"] + (7 if it["category"] == prefer else 0)
                        + (2 if NEWS_TOPICS.search(it["title"]) else 0) + max(0, 6 - age_h / 3)
-                       + (1 if len(it["summary"]) > 200 else 0))
-    pool.sort(key=lambda x: -x["score"])
+                       + (1 if len(it["summary"]) > 200 else 0)
+                       + (2 if STATEMENT.search(it["title"]) else 0))
+    # In their own slot, a people or wonder story always comes before the usual news.
+    pool.sort(key=lambda x: (prefer in SPECIAL and x["category"] != prefer, -x["score"]))
     for it in pool[:5]:
         log(f"[rank] {it['score']:.1f} {it['category']:7} {it['outlet']}: {it['title'][:80]}")
     return pool
 
 
-def pick(prefer, max_age_hours=None, log=print, items=None, posted=None):
-    """Return the best fresh story, preferring category `prefer`, or None."""
-    pool = [s for s in rank(prefer, max_age_hours, log, items, posted) if s["category"] != "world"]
-    return pool[0] if pool else None  # world news is only for the 8 PM carousel
+def candidates(prefer, max_age_hours=None, log=print, items=None, posted=None):
+    """Fresh stories for an image post, best first, preferring category `prefer`."""
+    return [s for s in rank(prefer, max_age_hours, log, items, posted)
+            if s["category"] != "world"]  # world news is only for the 8 PM carousel

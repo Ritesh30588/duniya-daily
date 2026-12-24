@@ -153,7 +153,9 @@ EXTRA_QUERIES = {"tech": ["data center", "computer chip", "laptop keyboard"],
                  "ai": ["computer chip", "data center", "circuit board"],
                  "india": ["Mumbai skyline", "New Delhi", "India Gate", "Indian railways"],
                  "markets": ["Bombay Stock Exchange", "stock exchange", "container ship"],
-                 "world": ["city skyline", "United Nations"]}
+                 "world": ["city skyline", "United Nations"],
+                 "people": ["Indian village", "Indian street market", "Indian railways"],
+                 "wonder": ["wildlife", "mountain landscape", "night sky stars"]}
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "photos")
 
 

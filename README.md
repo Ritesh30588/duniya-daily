@@ -58,9 +58,9 @@ flowchart TD
 
 - **Fully automatic**: no approval and no manual step.
 - **Nothing stored**: no posts, images, history or database are kept. "Already posted" and "yesterday's posts" are read back from Instagram itself.
-- **News mix**: image posts prefer markets (8 AM), tech (11 AM), AI (2 PM) and India (5 PM); the carousel takes 2 tech, 2 AI, 2 India, 2 global markets and 1 world story.
-- **News filter**: skips deals, gift guides, reviews, how-tos, questions, opinion and live blogs; ranks real news higher, stories carried by several outlets first; never repeats a story from the last 3 days' posts.
-- **Free AI writing** (Groq): reads the full article and writes the headline, summary and caption. Any number that isn't in the article gets the answer rejected.
+- **News mix**: image posts prefer markets (8 AM), nature, history and science (11 AM), AI (2 PM) and everyday people in India (5 PM); the carousel takes 2 tech, 2 AI, 2 India, 2 global markets and 1 world story.
+- **News filter**: skips deals, gift guides, reviews, how-tos, questions, opinion and live blogs; ranks real news higher, stories carried by several outlets first; never repeats a story from the last 3 days' posts, or the same event twice in one carousel. The people and nature slots also skip unverified viral claims, party politics, and stories on religion, sexual violence or suicide.
+- **Free AI writing** (Groq): reads the full article and writes the headline, summary and caption. Any number, year, date or quote that isn't in the article gets the answer rejected.
 - **The story's own photo on every post and slide**: the picture from the news article, credited on the image ("Photo: Reuters"). If there isn't one, a free photo from Pixabay or Wikimedia Commons.
 - **Longer story in the caption**: the image shows the short version and says "Read more in the caption" when there is more.
 - **Checkerboard grid**: image posts alternate cream and navy; the carousel cover is light, the Reel cover navy.
@@ -75,9 +75,9 @@ flowchart TD
 | --- | --- |
 | 8:00 AM | Image post (prefers markets news) |
 | 10:00 AM | Yesterday's image posts + carousel cover as Stories (normally 5) |
-| 11:00 AM | Image post (prefers tech) |
+| 11:00 AM | Image post (animals, nature, history or science) |
 | 2:00 PM | Image post (prefers AI) |
-| 5:00 PM | Image post (prefers India) |
+| 5:00 PM | Image post (everyday people in India) |
 | 8:00 PM | Carousel: cover + 9 stories (the run starts at about 7:40 PM to prepare it) |
 | 9:30 PM | Reel from the carousel's cover and first 4 stories |
 

@@ -1,5 +1,5 @@
 # News feeds for the 8, 11, 2 and 5 o'clock image posts.
-# One feed per line: <category> <RSS URL>. Categories: tech, ai, india, markets.
+# One feed per line: <category> <RSS URL>. Categories: tech, ai, india, markets, world, people, wonder.
 # Lines starting with # are ignored.
 tech     https://techcrunch.com/feed/
 tech     https://www.theverge.com/rss/index.xml
@@ -25,3 +25,17 @@ world    https://feeds.bbci.co.uk/news/world/rss.xml
 world    https://www.aljazeera.com/xml/rss/all.xml
 world    https://www.thehindu.com/news/international/feeder/default.rss
 world    https://www.cnbc.com/id/100727362/device/rss/rss.html
+# Everyday people in India, for the 5 PM image post
+people   https://www.thebetterindia.com/feed/
+people   https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms
+people   https://indianexpress.com/section/trending/feed/
+people   https://indianexpress.com/section/cities/feed/
+people   https://www.thehindu.com/news/cities/feeder/default.rss
+people   https://www.thehindu.com/news/national/feeder/default.rss
+# Animals, nature, history and science, for the 11 AM image post
+wonder   https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
+wonder   https://www.livescience.com/feeds/all
+wonder   https://www.smithsonianmag.com/rss/latest_articles/
+wonder   https://www.sciencedaily.com/rss/top/science.xml
+wonder   https://www.thehindu.com/sci-tech/science/feeder/default.rss
+wonder   https://www.thehindu.com/sci-tech/energy-and-environment/feeder/default.rss

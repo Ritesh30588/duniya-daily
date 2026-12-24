@@ -13,17 +13,20 @@ up to 3 of those plus #DuniyaDaily; generic tags such as #News, #India or #Stock
   rejected and the model is asked once more; if that fails too, the feed text is used.
 * Without a key, or if the AI fails, the feed's own title and excerpt are used.
 """
-import html, json, os, re, time, urllib.error, urllib.request
+import datetime as dt, html, json, os, re, time, urllib.error, urllib.request
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; DuniyaDaily/1.0; +https://github.com/Ritesh30588/duniya-daily)"}
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
-CATEGORY_KICKER = {"tech": "TECH NEWS", "ai": "AI UPDATE", "india": "INDIA NEWS", "markets": "MARKET WATCH"}
-CATEGORY_TAG = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS"}
+CATEGORY_KICKER = {"tech": "TECH NEWS", "ai": "AI UPDATE", "india": "INDIA NEWS", "markets": "MARKET WATCH",
+                   "people": "REAL INDIA", "wonder": "WORLD OF WONDER"}
+CATEGORY_TAG = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS",
+                "people": "PEOPLE", "wonder": "WONDER"}
 CATEGORY_PHOTO = {"tech": "technology office", "ai": "artificial intelligence computer",
-                  "india": "india city", "markets": "stock market screen"}
+                  "india": "india city", "markets": "stock market screen",
+                  "people": "india street people", "wonder": "nature landscape"}
 # One mid-size tag per category, used only when the story gives fewer than 3 specific tags.
 CATEGORY_HASHTAG = {"tech": "#TechNews", "ai": "#AINews", "india": "#IndiaNews", "markets": "#MarketNews",
-                    "world": "#WorldNews"}
+                    "world": "#WorldNews", "people": "#IndianStories", "wonder": "#NatureAndScience"}
 # Tags so big that a post is buried in them at once.
 GENERIC_TAGS = {"news", "india", "bharat", "world", "tech", "technology", "ai", "health", "update", "newsupdate",
                 "breakingnews", "latestnews", "trending", "viral", "explore", "stockmarket", "economy", "business",
@@ -32,18 +35,21 @@ GENERIC_TAGS = {"news", "india", "bharat", "world", "tech", "technology", "ai", 
 STOP_TITLE = {"The", "A", "An", "And", "Of", "In", "On", "For", "To", "With", "After", "As", "At", "By", "From",
               "Is", "Are", "Its", "New", "Says", "Why", "How", "What", "Who", "Will", "Can", "Over", "Into", "Amid"}
 
-PROMPT = """You write one Instagram news post for Duniya Daily, an account for Indian readers about tech, AI, India and global markets.
+PROMPT = """You write one Instagram news post for Duniya Daily, an account for Indian readers about tech, AI, India, people, nature and global markets.
 Use ONLY facts in the article below. Neutral wording, no opinion, no investment advice, no emojis (except in "hook").
 Every number you write must appear in the article. If unsure about a number, leave it out.
+Today is {today}. Write a year only if the article itself gives that year for that date; if the article says just "10 July", write just "10 July". Never guess a year.
+Never invent feelings, motives or details. If the article says something is claimed or alleged, say so.
+If the story is about what a named person said, name that person in the headline. Use quotation marks only around words copied exactly from the article.
 
 Return JSON with these keys:
-"kicker": 2-5 words, UPPERCASE, a catchy label (e.g. "AI PRICE WAR").
+"kicker": 3-5 words, UPPERCASE, a short hook that makes a reader feel something or get curious, true to the article (e.g. "FARMER REFUSES TO SELL", "41 ELEPHANTS FOUND DEAD", "AI PRICE WAR BEGINS"). Not a dull label like "TRADE UPDATE", no insult, nothing against a religion or community.
 "headline": 9-14 words, Title Case, a complete statement (never cut off, never ending with a bare year). Put the key number or name in [square brackets] (shown in orange), at most 2 bracketed parts.
 "sub": one sentence, at most 18 words: context or why it matters for India.
 "body": 3-5 short plain-text paragraphs (max 900 characters total) telling the full story for the caption.
 "photo_query": 2-4 words for a generic stock photo (a place, object or scene; never a person's name, never a logo).
 "hook": the caption's first line, at most 14 words, starting with 1 or 2 fitting emojis, written to make a reader stop scrolling (e.g. "🤖⚡ OpenAI just made its fastest model free for everyone"). Factual, no clickbait, no question.
-"question": one short neutral question for readers to answer in the comments, at most 12 words (e.g. "Would you trust an AI with this?").
+"question": one simple question with two clear sides that anyone can answer from their own life, at most 12 words (e.g. "Right decision or too harsh?", "Would you take this job: yes or no?"). Neutral, never about a religion or community, not about industry impact.
 "keywords": 4-6 search keywords separated by commas: the people, companies, places and topic of the story (e.g. "OpenAI, GPT-6, AI model launch, ChatGPT").
 "tags": exactly 3 specific hashtags in one string: the company, person, product, place or event of THIS story, e.g. "#OpenAI #SamAltman #ChatGPT". Never generic tags like #News #India #Tech #AI #Health #StockMarket #Trending.
 
@@ -124,6 +130,32 @@ def numbers(text):
     return out
 
 
+MONTHS = "January February March April May June July August September October November December".split()
+MONTH_YEAR = re.compile(r"\b(" + "|".join(m[:3] + (f"(?:{m[3:]})?" if m[3:] else "") for m in MONTHS)
+                        + r")\.?,?\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?((?:19|20)\d\d)\b", re.I)
+YEAR = re.compile(r"\b(?:19|20)\d\d\b")
+QUOTE = re.compile(r"[\"“]([^\"“”]{12,})[\"”]")
+
+
+def month_years(text):
+    return {(m.group(1)[:3].lower(), m.group(2)) for m in MONTH_YEAR.finditer(text)}
+
+
+def plain_words(text):
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower().replace("’", "'").replace("'", "")))
+
+
+def check_dates(text, source):
+    """A year the article doesn't give is a guess, e.g. "July 2026" for an article that says "10 July"."""
+    bad = set(YEAR.findall(text)) - set(YEAR.findall(source))
+    if bad:
+        return f"years not in the article: {', '.join(sorted(bad))}; leave the year out"
+    bad = month_years(text) - month_years(source)
+    if bad:
+        return "dates not in the article: " + ", ".join(f"{m.title()} {y}" for m, y in sorted(bad)) + "; leave the year out"
+    return None
+
+
 def check(out, source):
     for k in ("kicker", "headline", "sub", "body", "photo_query", "tags"):
         if not isinstance(out.get(k), str) or not out[k].strip():
@@ -134,6 +166,14 @@ def check(out, source):
     bad = {n for n in bad if not (len(n) == 4 and n.startswith("20")) and not (n.isdigit() and int(n) <= 10)}
     if bad:
         return f"numbers not in the article: {', '.join(sorted(bad))}"
+    written = "\n".join(str(out.get(k) or "") for k in ("kicker", "headline", "sub", "body", "hook"))
+    problem = check_dates(written.replace("[", "").replace("]", ""), source)
+    if problem:
+        return problem
+    known = plain_words(source)
+    for q in QUOTE.findall(written.replace("[", "").replace("]", "")):
+        if plain_words(q) not in known:
+            return f'quote not in the article: "{q[:60]}"'
     if out["headline"].count("[") > 2:
         return "more than 2 bracketed parts"
     return None
@@ -217,7 +257,8 @@ def _write(story):
         article = f"{story['summary']}"
     if not (os.environ.get("GROQ_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")) or len(article) < 150:
         return from_feed(story)
-    prompt = PROMPT.format(outlet=story["outlet"], title=story["title"], article=article)
+    prompt = PROMPT.format(outlet=story["outlet"], title=story["title"], article=article,
+                           today=f"{dt.date.today():%d %B %Y}")
     for attempt in (1, 2):
         try:
             raw = call_ai(prompt)
@@ -238,6 +279,6 @@ def _write(story):
             out["ai"] = True
             return out
         print(f"[writer] answer {attempt} rejected: {problem}")
-        prompt += f"\n\nYour last answer was rejected ({problem}). Use only numbers that are in the article."
+        prompt += f"\n\nYour last answer was rejected ({problem}). Use only numbers, dates and quotes that are in the article."
     print("[writer] using the feed text")
     return from_feed(story)

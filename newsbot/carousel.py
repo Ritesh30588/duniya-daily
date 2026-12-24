@@ -75,9 +75,23 @@ def build(folder, date, items=None, posted=None):
     if len(picked) < 8:
         raise SystemExit(f"Only {len(picked)} usable stories; no carousel today.")
     stories, photos_map, keys, credits = [], {}, set(), []
-    for st in picked:
+    queue, seen = list(picked), []
+    spare = [s for s in pool if not any(s is p for p in picked)]
+    while queue:
+        st = queue.pop(0)
         print(f"[story] {st['category']:7} cov={st.get('coverage', 0)} {st['outlet']}: {st['title'][:80]}")
         text = writer.write(st)
+        names = [st["title"], text["headline"]]
+        if any(news.same_story(names, other) for other in seen):
+            print("[repeat] same event as an earlier slide; taking another story")
+            spare = [s for s in spare if not any(news.same_story([s["title"]], o)
+                                                 for o in seen + [[q["title"]] for q in queue])]
+            if spare:  # same category first, else the best of the rest
+                nxt = next((s for s in spare if s["category"] == st["category"]), spare[0])
+                spare = [s for s in spare if s is not nxt]
+                queue.insert(0, nxt)
+            continue
+        seen.append(names)
         key = key_for(st, keys)
         got = photos.for_story(st, text["photo_query"], os.path.join(img_dir, f"{key}.jpg"),
                           writer.CATEGORY_PHOTO.get(st["category"], "city skyline"))
@@ -97,6 +111,8 @@ def build(folder, date, items=None, posted=None):
                         "tags": text["tags"], "keywords": text.get("keywords") or "", "hook": text.get("hook") or "",
                         "photo_credit": got[1] if got else "", "line": text.get("line") or text["sub"] or text["headline"],
                         "category": st["category"], "ai": text["ai"]})
+    if len(stories) < 8:
+        raise SystemExit(f"Only {len(stories)} different stories; no carousel today.")
     lead = stories[0]
     # Like the big pages' daily recaps: a dated title line, the lead story's hook, the 9 headlines, a question,
     # a keyword line for Instagram search and the top stories' specific hashtags (no generic ones).

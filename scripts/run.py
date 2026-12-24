@@ -20,10 +20,13 @@ from newsbot import news, writer, photos, single, carousel, ig  # noqa: E402
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 HANDLE = "@theduniyadaily"
-SLOTS = {"0800": "markets", "1100": "tech", "1400": "ai", "1700": "india"}   # preferred news per slot
+SLOTS = {"0800": "markets", "1100": "wonder", "1400": "ai", "1700": "people"}   # preferred news per slot
 AT = {"0800": "08:00", "1100": "11:00", "1400": "14:00", "1700": "17:00",
       "carousel": "20:00", "reel": "21:30", "stories": "10:00"}
-LABEL = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS", "world": "WORLD"}
+LABEL = {"tech": "TECH", "ai": "AI", "india": "INDIA", "markets": "MARKETS", "world": "WORLD",
+         "people": "PEOPLE", "wonder": "WONDER"}
+# The YouTube Shorts workflow only knows the older categories.
+SHORT_CATEGORY = {"people": "india", "wonder": "world"}
 LATE_LIMIT = 90 * 60
 
 
@@ -141,13 +144,30 @@ def story_from_url(url, category, posted):
             "outlet": news.outlet(key), "image": image, "time": now()}
 
 
+def choose_story(slot, posted):
+    """The best story for the slot whose finished text doesn't repeat a recent post: (story, text)."""
+    used = news.used_titles(posted)
+    for story in news.candidates(SLOTS[slot], posted=posted)[:4]:
+        print(f"[pick] {story['category']} | {story['outlet']} | {story['title']}")
+        text = writer.write(story)
+        headline = text["headline"].replace("[", "").replace("]", "")
+        if any(news.similar(headline, u, 0.6) for u in used):
+            print("[repeat] already posted in the last 3 days; trying the next story")
+            continue
+        return story, text
+    return None, None
+
+
 def make_post(slot, work, do, waiting, url=None, category=None):
     posted = posted_recent()
-    story = story_from_url(url, category, posted) if url else news.pick(SLOTS[slot], posted=posted)
+    if url:
+        story = story_from_url(url, category, posted)
+        print(f"[pick] {story['category']} | {story['outlet']} | {story['title']}")
+        text = writer.write(story)
+    else:
+        story, text = choose_story(slot, posted)
     if not story:
         print("Not enough fresh news; skipping this slot."); return
-    print(f"[pick] {story['category']} | {story['outlet']} | {story['title']}")
-    text = writer.write(story)
     got = photos.for_story(story, text["photo_query"], os.path.join(work, "photo.jpg"),
                            writer.CATEGORY_PHOTO.get(story["category"]))
     today = now().date()
@@ -171,7 +191,7 @@ def make_post(slot, work, do, waiting, url=None, category=None):
         f"Source: {story['outlet']} · {story['url']}",
         (got[3] + ". " if got and got[3] else "") + ("Written with AI assistance from the source article." if text["ai"]
                                          else "Text from the outlet's summary."),
-        f"➕ Follow {HANDLE} for daily tech, AI, India and markets news.",
+        f"➕ Follow {HANDLE} for daily tech, AI, India and world stories.",
         f"[{keywords}]" if keywords else "",
         text["tags"]] if p)
     # Trim the story, never the tags at the end.
@@ -180,7 +200,8 @@ def make_post(slot, work, do, waiting, url=None, category=None):
     if url or wait_for(AT[slot], waiting):
         publish("image", [out], do, caption)
         if do and not url:  # a repost already had its Short
-            trigger_short(story["url"], story["outlet"], headline, story["category"])
+            trigger_short(story["url"], story["outlet"], headline,
+                          SHORT_CATEGORY.get(story["category"], story["category"]))
 
 
 def make_carousel(work, do, waiting):
@@ -321,7 +342,7 @@ if __name__ == "__main__":
     ap.add_argument("--no-music", action="store_true")
     ap.add_argument("--out", help="keep the files in this folder (for review)")
     ap.add_argument("--url", help="post: make the post about this article (e.g. to post a story again)")
-    ap.add_argument("--category", choices=["tech", "ai", "india", "markets", "world"])
+    ap.add_argument("--category", choices=["tech", "ai", "india", "markets", "world", "people", "wonder"])
     a = ap.parse_args()
     late_ok = False
     if a.kind == "due":
