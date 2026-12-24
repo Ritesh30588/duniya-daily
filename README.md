@@ -167,8 +167,8 @@ copyright claims are still possible. The video is uploaded straight to Instagram
 ### Stories
 
 At 10 AM, yesterday's image posts and the carousel's cover are downloaded from Instagram, placed on a navy background
-with a line above, and shared as Stories, oldest first. Tapping a Story doesn't open the post: Instagram only allows
-that for posts shared in the app.
+with a line above, and shared as Stories, oldest first. Tapping a Story doesn't open the post: Instagram's API has
+no link sticker, so a button names the profile and the account is mentioned there.
 
 ### Nothing stored
 

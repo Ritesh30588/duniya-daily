@@ -119,7 +119,20 @@ def reel(video_path, cover_url, caption):
     return _publish(cid)
 
 
-def story(url):
+def story(url, mention=None):
+    """Publish a Story. Instagram's API has no link sticker, but it can mention an account.
+
+    mention: (username, x, y), with x and y from 0 to 1. If Instagram refuses the mention, the Story goes without it."""
+    if mention:
+        name, x, y = mention
+        try:
+            cid = api("POST", f"{user()}/media", media_type="STORIES", image_url=url,
+                      user_tags=json.dumps([{"username": name, "x": x, "y": y}]))["id"]
+            wait_ready(cid, tries=12, pause=10)
+        except SystemExit as e:
+            print(f"[story] mention refused, posting without it: {e}")
+        else:
+            return _publish(cid)  # not retried: Instagram can report an error for a post that is live
     cid = api("POST", f"{user()}/media", media_type="STORIES", image_url=url)["id"]
     wait_ready(cid, tries=12, pause=10)
     return _publish(cid)

@@ -81,9 +81,10 @@ def publish(kind, files, do, *args):
         elif kind == "reel":
             ig.reel(args[0], host.url(files[0]), args[1])
         elif kind == "stories":
+            import stories
             for f in files:
                 try:
-                    ig.story(host.url(f))
+                    ig.story(host.url(f), mention=(HANDLE[1:], *stories.BUTTON))
                 except SystemExit as e:
                     print(f"Story {os.path.basename(f)} failed: {e}")
 

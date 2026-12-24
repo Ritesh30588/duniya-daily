@@ -1,5 +1,5 @@
 """Draw a Story (1080x1920) from a post image: the post on a navy background with a soft
-shadow, like a post shared to a Story, with a line above and the handle below."""
+shadow, like a post shared to a Story, with a line above and a "full story on our profile" button below."""
 import os
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -7,6 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 1080, 1920
 NAVY, AMBER, WHITE = (14, 26, 51), (245, 165, 36), (255, 255, 255)
 HANDLE = "@theduniyadaily"
+BUTTON = (0.5, 0.849)  # centre of the button (share of width and height): the account mention goes here
 
 
 def font(size, bold=True):
@@ -34,6 +35,9 @@ def story(slide, out, top):
     d = ImageDraw.Draw(bg)
     f = font(44)
     d.text(((W - d.textlength(top, font=f)) / 2, y - 120), top, font=f, fill=AMBER)
-    f2 = font(36, bold=False)
-    d.text(((W - d.textlength(HANDLE, font=f2)) / 2, y + sh + 60), HANDLE, font=f2, fill=WHITE)
+    # The API can't add a link, so the button names the profile, where the post is.
+    line, f2 = "Full story on " + HANDLE, font(36)
+    tw, cy = d.textlength(line, font=f2), round(BUTTON[1] * H)
+    d.rounded_rectangle(((W - tw) / 2 - 44, cy - 42, (W + tw) / 2 + 44, cy + 42), 42, fill=WHITE)
+    d.text((W / 2, cy), line, font=f2, fill=NAVY, anchor="mm")
     bg.save(out, "JPEG", quality=93)
