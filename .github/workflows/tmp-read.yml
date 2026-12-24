@@ -1,0 +1,22 @@
+name: Temporary read-only analysis
+on:
+  push:
+    branches: [tmp-read-analysis]
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow && python tmpan/a.py
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+      - name: Encrypted output (this repo's logs are public)
+        run: |
+          tar czf o.tgz o.json $(ls i.jpg w.jpg 2>/dev/null)
+          openssl cms -encrypt -binary -aes256 -in o.tgz -outform DER -out o.enc tmpan/c.pem
+          echo BEGINENC; base64 -w 4000 o.enc; echo ENDENC
